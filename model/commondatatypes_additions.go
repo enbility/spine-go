@@ -279,7 +279,25 @@ func getTimeDurationFromString(s string) (time.Duration, error) {
 		return 0, err
 	}
 
+	// DurationApprox wraps silently beyond the time.Duration range (about 292 years)
+	if math.Abs(approxSeconds(p)) >= math.MaxInt64/float64(time.Second) {
+		return 0, fmt.Errorf("duration out of range: %s", s)
+	}
+
 	return p.DurationApprox(), nil
+}
+
+// approxSeconds converts p to seconds in floating point, using the same factors as DurationApprox
+func approxSeconds(p period.Period) float64 {
+	f := func(d interface{ Float64() (float64, bool) }, factor float64) float64 {
+		v, _ := d.Float64()
+		return v * factor
+	}
+
+	const day = 24 * 3600.0
+	return f(p.YearsDecimal(), 365.2425*day) + f(p.MonthsDecimal(), 365.2425/12*day) +
+		f(p.WeeksDecimal(), 7*day) + f(p.DaysDecimal(), day) +
+		f(p.HoursDecimal(), 3600) + f(p.MinutesDecimal(), 60) + f(p.SecondsDecimal(), 1)
 }
 
 // AbsoluteOrRelativeTimeType
