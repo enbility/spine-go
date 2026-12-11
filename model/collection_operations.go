@@ -43,9 +43,6 @@ func hashKey(data any) string {
 			result = fmt.Sprintf("%s%d", result, value)
 
 		case reflect.Struct:
-			value := f.Type()
-			fmt.Println(value)
-
 			if !f.CanInterface() {
 				return result
 			}
