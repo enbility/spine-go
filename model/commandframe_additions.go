@@ -50,6 +50,11 @@ func (f *FilterData) SelectorMatch(item any) bool {
 			continue
 		}
 
+		// an entry without the selected element does not match (PS 5.3.4.7.1)
+		if itemF.Kind() == reflect.Pointer && itemF.IsNil() {
+			return false
+		}
+
 		itemValue := itemF.Elem().Interface()
 		if itemValue != value {
 			return false

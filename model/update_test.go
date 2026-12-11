@@ -396,3 +396,29 @@ func TestUpdateList_DeleteSelector(t *testing.T) {
 	assert.Equal(t, expectedResult, result)
 }
 */
+func TestUpdateList_SelectorOnNilField(t *testing.T) {
+	existingData := []MeasurementDataType{
+		{MeasurementId: util.Ptr(MeasurementIdType(1)), Value: NewScaledNumberType(10)},
+		{MeasurementId: util.Ptr(MeasurementIdType(2)), ValueType: util.Ptr(MeasurementValueTypeTypeAverageValue), Value: NewScaledNumberType(20)},
+	}
+	newData := []MeasurementDataType{{Value: NewScaledNumberType(30)}}
+
+	filterPartial := NewFilterTypePartial()
+	filterPartial.MeasurementListDataSelectors = &MeasurementListDataSelectorsType{
+		ValueType: util.Ptr(MeasurementValueTypeTypeAverageValue),
+	}
+
+	result, success := UpdateList(false, existingData, newData, filterPartial, nil, nil)
+	assert.True(t, success)
+	assert.Equal(t, 10.0, result[0].Value.GetValue())
+	assert.Equal(t, 30.0, result[1].Value.GetValue())
+
+	filterDelete := &FilterType{CmdControl: &CmdControlType{Delete: &ElementTagType{}}}
+	filterDelete.MeasurementListDataSelectors = &MeasurementListDataSelectorsType{
+		ValueType: util.Ptr(MeasurementValueTypeTypeAverageValue),
+	}
+
+	result, success = UpdateList(false, existingData, nil, nil, filterDelete, nil)
+	assert.True(t, success)
+	assert.Equal(t, []MeasurementDataType{existingData[0]}, result)
+}
