@@ -2,6 +2,7 @@ package spine
 
 import (
 	"encoding/json"
+	"regexp"
 	"testing"
 
 	"github.com/enbility/spine-go/api"
@@ -308,4 +309,22 @@ func (s *NodeManagementSuite) TestDetailedDiscovery_RecvNotifyFromCertificationR
 		loadFileData(s.T(), "./testdata/nm_detaileddiscoverydata_recv_notify_cert_data005.json"))
 
 	assertNotifyAcknowledged(s.T(), s.writeHandler, msgCounter)
+}
+
+// a notify that adds one entity and removes another must only remove the one marked removed
+func (s *NodeManagementSuite) TestDetailedDiscovery_RecvNotifyAddedAndRemoved() {
+	_, _ = s.remoteDevice.HandleSpineMesssage(loadFileData(s.T(), wallbox_detaileddiscoverydata_recv_reply_file_path))
+	assert.NotNil(s.T(), s.remoteDevice.Entity([]model.AddressEntityType{1}))
+
+	msg := string(loadFileData(s.T(), wallbox_detaileddiscoverydata_recv_notify_remove_file_path))
+	msg = regexp.MustCompile(`(?s)"entityInformation":\s*\[.*?"removed"\s*}\s*}\s*\]`).ReplaceAllString(msg, `"entityInformation": [
+		{"description": {"entityAddress": {"entity": [2]}, "entityType": "EV", "lastStateChange": "added"}},
+		{"description": {"entityAddress": {"entity": [1]}, "entityType": "EVSE", "lastStateChange": "removed"}}
+	]`)
+
+	msgCounter, _ := s.remoteDevice.HandleSpineMesssage([]byte(msg))
+	waitForAck(s.T(), msgCounter, s.writeHandler)
+
+	assert.Nil(s.T(), s.remoteDevice.Entity([]model.AddressEntityType{1}))
+	assert.NotNil(s.T(), s.remoteDevice.Entity([]model.AddressEntityType{2}))
 }
