@@ -1317,12 +1317,19 @@ func (s *LocalFeatureTestSuite) Test_Write_Callback_ApprovalRacesTimeout() {
 	// stall the approval while the timeout fires
 	fl := tempLSFWrite.(*FeatureLocal)
 	fl.muxWriteReceived.Lock()
+	started := make(chan struct{})
 	approved := make(chan struct{})
 	go func() {
 		defer close(approved)
+		close(started)
 		tempLSFWrite.ApproveOrDenyWrite(msg, model.ErrorType{ErrorNumber: 0})
 	}()
-	time.Sleep(time.Millisecond * 100)
+	<-started
+
+	// a timer of the same duration created afterwards fires after the write approval timer
+	fired := make(chan struct{})
+	time.AfterFunc(time.Millisecond*10, func() { close(fired) })
+	<-fired
 	fl.muxWriteReceived.Unlock()
 
 	<-approved
