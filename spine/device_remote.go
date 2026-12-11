@@ -52,7 +52,7 @@ var _ shipapi.ShipConnectionDataReaderInterface = (*DeviceRemote)(nil)
 // processing incoming SPINE message from the associated SHIP connection
 func (d *DeviceRemote) HandleShipPayloadMessage(message []byte) {
 	if _, err := d.HandleSpineMesssage(message); err != nil {
-		logging.Log().Errorf("error handling spine message", err)
+		logging.Log().Errorf("error handling spine message: %v", err)
 	}
 }
 
