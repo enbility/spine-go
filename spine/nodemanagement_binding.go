@@ -1,7 +1,9 @@
 package spine
 
 import (
+	"errors"
 	"fmt"
+	"reflect"
 
 	"github.com/enbility/spine-go/api"
 	"github.com/enbility/spine-go/model"
@@ -70,6 +72,12 @@ func (r *NodeManagement) handleMsgBindingDeleteCall(message *api.Message, data *
 		bindingMgr := r.Device().BindingManager()
 
 		deleteData := r.deleteBindingAddMissingDeviceAddresses(message, data.BindingDelete)
+
+		// the sender must be one of the two parties, see SPINE protocol spec 7.3.4
+		sender := message.DeviceRemote.Address()
+		if !reflect.DeepEqual(deleteData.ClientAddress.Device, sender) && !reflect.DeepEqual(deleteData.ServerAddress.Device, sender) {
+			return errors.New("nodemanagement.handleBindingDeleteCall: sender is neither client nor server of the binding")
+		}
 
 		return bindingMgr.RemoveBinding(message.FeatureRemote.Device(), *deleteData)
 
