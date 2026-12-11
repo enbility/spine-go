@@ -223,6 +223,9 @@ func (d *DeviceRemote) AddEntityAndFeatures(
 
 		entity := d.Entity(entityAddress)
 		if entity == nil {
+			if ei.Description.EntityType == nil {
+				return nil, errors.New("nodemanagement.replyDetailedDiscoveryData: invalid EntityInformation.Description.EntityType")
+			}
 			entity = d.addNewEntity(*ei.Description.EntityType, entityAddress)
 			rEntites = append(rEntites, entity)
 		}
@@ -241,7 +244,8 @@ func (d *DeviceRemote) AddEntityAndFeatures(
 		entity.RemoveAllFeatures()
 
 		for _, fi := range data.FeatureInformation {
-			if reflect.DeepEqual(fi.Description.FeatureAddress.Entity, entityAddress) {
+			if fi.Description != nil && fi.Description.FeatureAddress != nil &&
+				reflect.DeepEqual(fi.Description.FeatureAddress.Entity, entityAddress) {
 				if f, ok := unmarshalFeature(entity, fi); ok {
 					entity.AddFeature(f)
 				}
@@ -288,7 +292,8 @@ func unmarshalFeature(entity api.EntityRemoteInterface,
 
 	fid := featureData.Description
 
-	if fid == nil {
+	if fid == nil || fid.FeatureAddress == nil || fid.FeatureAddress.Feature == nil ||
+		fid.FeatureType == nil || fid.Role == nil {
 		return nil, false
 	}
 

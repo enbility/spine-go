@@ -547,3 +547,73 @@ func Test_fixupSliceFields(t *testing.T) {
 		})
 	}
 }
+
+// detailed discovery data missing mandatory elements must not panic
+func (s *DeviceRemoteSuite) Test_AddEntityAndFeatures_MissingMandatoryElements() {
+	type modFunc = func(*model.NetworkManagementEntityDescriptionDataType, *model.NodeManagementDetailedDiscoveryFeatureInformationType)
+
+	discovery := func(mod modFunc) *model.NodeManagementDetailedDiscoveryDataType {
+		entity := model.NetworkManagementEntityDescriptionDataType{
+			EntityAddress: &model.EntityAddressType{Entity: []model.AddressEntityType{2}},
+			EntityType:    util.Ptr(model.EntityTypeTypeEVSE),
+		}
+		feature := model.NodeManagementDetailedDiscoveryFeatureInformationType{
+			Description: &model.NetworkManagementFeatureDescriptionDataType{
+				FeatureAddress: &model.FeatureAddressType{
+					Entity:  []model.AddressEntityType{2},
+					Feature: util.Ptr(model.AddressFeatureType(1)),
+				},
+				FeatureType: util.Ptr(model.FeatureTypeTypeMeasurement),
+				Role:        util.Ptr(model.RoleTypeServer),
+			},
+		}
+		mod(&entity, &feature)
+		return &model.NodeManagementDetailedDiscoveryDataType{
+			EntityInformation:  []model.NodeManagementDetailedDiscoveryEntityInformationType{{Description: &entity}},
+			FeatureInformation: []model.NodeManagementDetailedDiscoveryFeatureInformationType{feature},
+		}
+	}
+
+	for name, mod := range map[string]modFunc{
+		"entityType": func(e *model.NetworkManagementEntityDescriptionDataType, _ *model.NodeManagementDetailedDiscoveryFeatureInformationType) {
+			e.EntityType = nil
+		},
+		"feature description": func(_ *model.NetworkManagementEntityDescriptionDataType, f *model.NodeManagementDetailedDiscoveryFeatureInformationType) {
+			f.Description = nil
+		},
+		"featureAddress": func(_ *model.NetworkManagementEntityDescriptionDataType, f *model.NodeManagementDetailedDiscoveryFeatureInformationType) {
+			f.Description.FeatureAddress = nil
+		},
+		"featureAddress.feature": func(_ *model.NetworkManagementEntityDescriptionDataType, f *model.NodeManagementDetailedDiscoveryFeatureInformationType) {
+			f.Description.FeatureAddress.Feature = nil
+		},
+		"featureType": func(_ *model.NetworkManagementEntityDescriptionDataType, f *model.NodeManagementDetailedDiscoveryFeatureInformationType) {
+			f.Description.FeatureType = nil
+		},
+		"role": func(_ *model.NetworkManagementEntityDescriptionDataType, f *model.NodeManagementDetailedDiscoveryFeatureInformationType) {
+			f.Description.Role = nil
+		},
+	} {
+		s.Run(name, func() {
+			s.remoteDevice.RemoveEntityByAddress([]model.AddressEntityType{2})
+
+			var err error
+			assert.NotPanics(s.T(), func() {
+				_, err = s.remoteDevice.AddEntityAndFeatures(true, discovery(mod), nil)
+			})
+
+			entity := s.remoteDevice.Entity([]model.AddressEntityType{2})
+			if name == "entityType" {
+				assert.NotNil(s.T(), err)
+				assert.Nil(s.T(), entity)
+				return
+			}
+
+			// the invalid feature is skipped, the entity is still added
+			assert.Nil(s.T(), err)
+			if assert.NotNil(s.T(), entity) {
+				assert.Empty(s.T(), entity.Features())
+			}
+		})
+	}
+}
