@@ -1,0 +1,51 @@
+name: Claude Fix Command
+
+permissions: {}
+
+on:
+  issue_comment:
+    types: [created]
+
+# Triggered by a `/fix` comment on any issue or PR conversation, by users with
+# write access only. Delegates to the shared issue agent in fix mode, which
+# investigates, edits files that a separate job commits and opens as a PR,
+# comments with the result, then minimizes the calling `/fix` comment as
+# RESOLVED, whether or not a PR was opened.
+jobs:
+  # author_association COLLABORATOR includes read-only collaborators, so the
+  # actual repository permission decides
+  gate:
+    name: Check permission
+    if: startsWith(github.event.comment.body, '/fix')
+    runs-on: ubuntu-latest
+    permissions: {}
+    outputs:
+      allowed: ${{ steps.check.outputs.allowed }}
+    steps:
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        id: check
+        with:
+          script: |
+            const { data } = await github.rest.repos.getCollaboratorPermissionLevel({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              username: context.payload.comment.user.login,
+            });
+            core.setOutput('allowed', String(['admin', 'write'].includes(data.permission)));
+
+  fix:
+    name: Fix on demand
+    needs: gate
+    if: needs.gate.outputs.allowed == 'true'
+    permissions:
+      contents: write # push the fix branch (open-pr job only, the agent job reduces to read)
+      issues: write # comment + minimize the calling comment
+      pull-requests: write # open PR fix, comment on PR conversations
+      actions: read
+      id-token: write # exchange the GitHub OIDC token for Claude API access
+    uses: ./.github/workflows/claude-issue-agent-run.yml
+    with:
+      issue_number: ${{ github.event.issue.number }}
+      mode: fix
+      comment_id: ${{ github.event.comment.id }}
+      comment_node_id: ${{ github.event.comment.node_id }}
