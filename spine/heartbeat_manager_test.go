@@ -1,6 +1,7 @@
 package spine
 
 import (
+	"sync"
 	"testing"
 	"time"
 
@@ -177,4 +178,32 @@ func (s *HeartBeatManagerSuite) Test_HeartbeatSuccess() {
 
 	isHeartbeatRunning = s.sut.IsHeartbeatRunning()
 	assert.Equal(s.T(), false, isHeartbeatRunning)
+}
+
+func (s *HeartBeatManagerSuite) Test_StartHeartbeatWithoutFeature() {
+	sut := NewHeartbeatManager(s.localEntity, time.Second*4)
+
+	err := sut.StartHeartbeat()
+	assert.NotNil(s.T(), err)
+	assert.False(s.T(), sut.IsHeartbeatRunning())
+}
+
+func (s *HeartBeatManagerSuite) Test_HeartbeatConcurrentStartStop() {
+	localFeature := s.localEntity.GetOrAddFeature(model.FeatureTypeTypeDeviceDiagnosis, model.RoleTypeServer)
+	localFeature.AddFunctionType(model.FunctionTypeDeviceDiagnosisHeartbeatData, true, false)
+
+	s.sut.SetLocalFeature(s.localEntity, localFeature)
+	assert.True(s.T(), s.sut.IsHeartbeatRunning())
+
+	for range 1000 {
+		var wg sync.WaitGroup
+		for range 2 {
+			wg.Go(func() { s.sut.StopHeartbeat() })
+			wg.Go(func() { _ = s.sut.StartHeartbeat() })
+		}
+		wg.Wait()
+	}
+
+	s.sut.StopHeartbeat()
+	assert.False(s.T(), s.sut.IsHeartbeatRunning())
 }
