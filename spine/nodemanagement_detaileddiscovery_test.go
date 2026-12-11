@@ -417,3 +417,20 @@ func (s *NodeManagementSuite) TestDetailedDiscovery_RecvNotifyModified() {
 		})
 	}
 }
+
+// featureChanges must not modify the caller's feature descriptions
+func (s *NodeManagementSuite) TestDetailedDiscovery_FeatureChangesKeepsInput() {
+	_, _ = s.remoteDevice.HandleSpineMesssage(loadFileData(s.T(), wallbox_detaileddiscoverydata_recv_reply_file_path))
+
+	evse := []model.AddressEntityType{1}
+	in := []model.NodeManagementDetailedDiscoveryFeatureInformationType{
+		discoveryFeature(evse, 4, model.FeatureTypeTypeMeasurement, model.RoleTypeServer, nil),
+	}
+
+	changes := featureChanges(s.remoteDevice.Entity(evse), in)
+
+	if assert.NotEmpty(s.T(), changes) {
+		assert.Equal(s.T(), model.NetworkManagementStateChangeTypeAdded, *changes[0].Description.LastStateChange)
+	}
+	assert.Nil(s.T(), in[0].Description.LastStateChange)
+}
