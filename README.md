@@ -1,11 +1,11 @@
 # spine-go
 
-[![Build Status](https://github.com/enbility/spine-go/actions/workflows/default.yml/badge.svg?branch=dev)](https://github.com/enbility/spine-go/actions/workflows/default.yml/badge.svg?branch=dev)
-[![GoDoc](https://img.shields.io/badge/godoc-reference-5272B4)](https://godoc.org/github.com/enbility/spine-go)
-[![Coverage Status](https://coveralls.io/repos/github/enbility/spine-go/badge.svg?branch=dev)](https://coveralls.io/github/enbility/spine-go?branch=dev)
-[![Go report](https://goreportcard.com/badge/github.com/enbility/spine-go)](https://goreportcard.com/report/github.com/enbility/spine-go)
-[![CodeFactor](https://www.codefactor.io/repository/github/enbility/spine-go/badge)](https://www.codefactor.io/repository/github/enbility/spine-go)
-[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/enbility/spine-go)
+[![Go Reference](https://pkg.go.dev/badge/github.com/evcc-io/spine-go.svg)](https://pkg.go.dev/github.com/evcc-io/spine-go)
+
+> [!NOTE]
+> This is the [evcc-io](https://github.com/evcc-io) fork of [enbility/spine-go](https://github.com/enbility/spine-go). It is meant as a permanent replacement for the enbility library and is maintained by evcc-io for quicker development, bug fixes and more features. Use `go get github.com/evcc-io/spine-go` to add it to your project.
+>
+> Many thanks to [enbility](https://github.com/enbility) for creating the original library.
 
 ## Introduction
 
@@ -13,7 +13,7 @@ This library provides an implementation of SPINE 1.3 in [go](https://golang.org)
 
 Basic understanding of the EEBUS concepts SHIP and SPINE to use this library is required. Please check the corresponding specifications on the [EEBUS downloads website](https://www.eebus.org/media-downloads/).
 
-This repository was started as part of the [eebus-go](https://github.com/enbility/eebus-go) before it was moved into its own repository and this separate go package.
+This repository was started as part of the [eebus-go](https://github.com/evcc-io/eebus-go) before it was moved into its own repository and this separate go package.
 
 __Important:__ In contrast to the EEBUS recommendation to use a "Generic" client feature, this library does not support this for the local device! Instead one should create a feature type with the client role for every required feature.
 

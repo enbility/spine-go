@@ -259,5 +259,5 @@ go test -run Example_updateList_measurementDataDuplicatePrevention ./model
 For detailed API documentation, run:
 ```bash
 godoc -http=:6060
-# Navigate to localhost:6060/pkg/github.com/enbility/spine-go/model/
+# Navigate to localhost:6060/pkg/github.com/evcc-io/spine-go/model/
 ```
