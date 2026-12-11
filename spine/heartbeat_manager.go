@@ -1,6 +1,7 @@
 package spine
 
 import (
+	"errors"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -88,8 +89,19 @@ func (c *HeartbeatManager) StartHeartbeat() error {
 		return err
 	}
 
+	c.mux.Lock()
+	hasFeature := c.localFeature != nil
+	c.mux.Unlock()
+
+	if !hasFeature {
+		return errors.New("no local heartbeat feature set")
+	}
+
+	c.stopMux.Lock()
+	defer c.stopMux.Unlock()
+
 	// stop an already running heartbeat
-	c.StopHeartbeat()
+	c.stopHeartbeat()
 
 	c.stopHeartbeatC = make(chan struct{})
 
@@ -101,7 +113,15 @@ func (c *HeartbeatManager) StartHeartbeat() error {
 // Stop updating heartbeat data
 // Note: No active subscribers will get any further notifications!
 func (c *HeartbeatManager) StopHeartbeat() {
-	if c.IsHeartbeatRunning() {
+	c.stopMux.Lock()
+	defer c.stopMux.Unlock()
+
+	c.stopHeartbeat()
+}
+
+// stopHeartbeat requires stopMux to be held
+func (c *HeartbeatManager) stopHeartbeat() {
+	if c.stopHeartbeatC != nil && !c.isHeartbeatClosed() {
 		close(c.stopHeartbeatC)
 	}
 }
