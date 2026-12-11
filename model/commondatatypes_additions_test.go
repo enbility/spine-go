@@ -292,6 +292,9 @@ func TestNewScaledNumberType(t *testing.T) {
 		{10, 10, 0},
 		{12.5952, 125952, -4},
 		{13.1637, 131637, -4},
+		{4.35, 435, -2},
+		{0.29, 29, -2},
+		{0.57, 57, -2},
 	}
 
 	for _, tc := range tc {
@@ -309,10 +312,8 @@ func TestNewScaledNumberType(t *testing.T) {
 			t.Errorf("NewScaledNumberType(%v) = %d %d, want %d %d", tc.in, got.Number, got.Scale, tc.number, tc.scale)
 		}
 
-		val := got.GetValue()
-		if val != tc.in {
-			t.Errorf("GetValue(%d %d) = %f, want %f", tc.number, tc.scale, val, tc.in)
-		}
+		// GetValue multiplies by 10^scale, which is not exact for every value
+		assert.InDelta(t, tc.in, got.GetValue(), 1e-9, "GetValue(%d %d)", tc.number, tc.scale)
 	}
 }
 
