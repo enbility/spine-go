@@ -394,3 +394,41 @@ func (s *BindingManagerSuite) Test_Bindings_ArbitraryClientFeatureTypeAccepted()
 		})
 	}
 }
+
+// removing a local entity must not panic when the remote device of a binding is not registered anymore
+func (s *BindingManagerSuite) Test_RemoveBindingsForLocalEntity_UnregisteredRemoteDevice() {
+	entity := NewEntityLocal(s.localDevice, model.EntityTypeTypeCEM, []model.AddressEntityType{1}, time.Second*4)
+	s.localDevice.AddEntity(entity)
+
+	localServerFeature := entity.GetOrAddFeature(model.FeatureTypeTypeDeviceDiagnosis, model.RoleTypeServer)
+
+	remoteDeviceAddress := model.AddressDeviceType("remoteDevice")
+	s.remoteDevice.UpdateDevice(
+		&model.NetworkManagementDeviceDescriptionDataType{
+			DeviceAddress: &model.DeviceAddressType{Device: &remoteDeviceAddress},
+		},
+	)
+
+	remoteEntity := NewEntityRemote(s.remoteDevice, model.EntityTypeTypeEVSE, []model.AddressEntityType{1})
+
+	remoteClientFeature := NewFeatureRemote(remoteEntity.NextFeatureId(), remoteEntity, model.FeatureTypeTypeGeneric, model.RoleTypeClient)
+	remoteClientFeature.Address().Device = util.Ptr(remoteDeviceAddress)
+	remoteEntity.AddFeature(remoteClientFeature)
+
+	s.remoteDevice.AddEntity(remoteEntity)
+
+	bindingMgr := s.localDevice.BindingManager()
+
+	err := bindingMgr.AddBinding(s.remoteDevice, model.BindingManagementRequestCallType{
+		ClientAddress:     remoteClientFeature.Address(),
+		ServerAddress:     localServerFeature.Address(),
+		ServerFeatureType: util.Ptr(model.FeatureTypeTypeDeviceDiagnosis),
+	})
+	assert.Nil(s.T(), err)
+
+	// s.remoteDevice is not registered with the local device
+	assert.Nil(s.T(), s.localDevice.RemoteDeviceForAddress(remoteDeviceAddress))
+
+	assert.NotPanics(s.T(), func() { bindingMgr.RemoveBindingsForLocalEntity(entity) })
+	assert.Equal(s.T(), 0, len(bindingMgr.BindingsForRemoteDevice(s.remoteDevice)))
+}

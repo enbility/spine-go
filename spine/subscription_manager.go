@@ -126,6 +126,11 @@ func (c *SubscriptionManager) RemoveSubscription(remoteDevice api.DeviceRemoteIn
 
 	nodeMgmt.SetData(model.FunctionTypeNodeManagementSubscriptionData, newSubscriptionData)
 
+	// the remote device may already be unregistered, then there is no one to inform
+	if remoteDevice == nil {
+		return nil
+	}
+
 	// inform about every deleted subscription
 	for _, item := range deletedSubscriptions {
 		if localFeature, remoteFeature, _, _, err := addressDetails(c.localDevice, remoteDevice, item.ClientAddress, item.ServerAddress); err == nil {

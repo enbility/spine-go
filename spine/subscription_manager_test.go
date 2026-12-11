@@ -276,3 +276,40 @@ func (s *SubscriptionManagerSuite) Test_Subscriptions_ArbitraryClientFeatureType
 		})
 	}
 }
+
+// removing a local entity must not panic when the remote device of a subscription is not registered anymore
+func (s *SubscriptionManagerSuite) Test_RemoveSubscriptionsForLocalEntity_UnregisteredRemoteDevice() {
+	entity := NewEntityLocal(s.localDevice, model.EntityTypeTypeCEM, []model.AddressEntityType{1}, time.Second*4)
+	s.localDevice.AddEntity(entity)
+
+	localFeature := entity.GetOrAddFeature(model.FeatureTypeTypeDeviceDiagnosis, model.RoleTypeServer)
+
+	remoteDeviceAddress := model.AddressDeviceType("remoteDevice")
+	s.remoteDevice.UpdateDevice(
+		&model.NetworkManagementDeviceDescriptionDataType{
+			DeviceAddress: &model.DeviceAddressType{Device: &remoteDeviceAddress},
+		},
+	)
+
+	remoteEntity := NewEntityRemote(s.remoteDevice, model.EntityTypeTypeEVSE, []model.AddressEntityType{1})
+	s.remoteDevice.AddEntity(remoteEntity)
+
+	remoteFeature := NewFeatureRemote(remoteEntity.NextFeatureId(), remoteEntity, model.FeatureTypeTypeDeviceDiagnosis, model.RoleTypeClient)
+	remoteFeature.Address().Device = &remoteDeviceAddress
+	remoteEntity.AddFeature(remoteFeature)
+
+	subMgr := s.localDevice.SubscriptionManager()
+
+	err := subMgr.AddSubscription(s.remoteDevice, model.SubscriptionManagementRequestCallType{
+		ClientAddress:     remoteFeature.Address(),
+		ServerAddress:     localFeature.Address(),
+		ServerFeatureType: util.Ptr(model.FeatureTypeTypeDeviceDiagnosis),
+	})
+	assert.Nil(s.T(), err)
+
+	// s.remoteDevice is not registered with the local device
+	assert.Nil(s.T(), s.localDevice.RemoteDeviceForAddress(remoteDeviceAddress))
+
+	assert.NotPanics(s.T(), func() { subMgr.RemoveSubscriptionsForLocalEntity(entity) })
+	assert.Equal(s.T(), 0, len(subMgr.SubscriptionsForRemoteDevice(s.remoteDevice)))
+}
