@@ -81,6 +81,32 @@ func TestUpdateList_NewAndChangedItem(t *testing.T) {
 	assert.Equal(t, expectedResult, result)
 }
 
+func TestUpdateList_ItemWithSomeIdentifiers(t *testing.T) {
+	existingData := []MeasurementDataType{
+		{MeasurementId: util.Ptr(MeasurementIdType(1)), ValueType: util.Ptr(MeasurementValueTypeTypeValue), Value: NewScaledNumberType(10)},
+		{MeasurementId: util.Ptr(MeasurementIdType(2)), ValueType: util.Ptr(MeasurementValueTypeTypeValue), Value: NewScaledNumberType(20)},
+	}
+
+	// valueType omitted: update the entry with measurementId 2 only
+	newData := []MeasurementDataType{{MeasurementId: util.Ptr(MeasurementIdType(2)), Value: NewScaledNumberType(25)}}
+	expectedResult := []MeasurementDataType{
+		{MeasurementId: util.Ptr(MeasurementIdType(1)), ValueType: util.Ptr(MeasurementValueTypeTypeValue), Value: NewScaledNumberType(10)},
+		{MeasurementId: util.Ptr(MeasurementIdType(2)), ValueType: util.Ptr(MeasurementValueTypeTypeValue), Value: NewScaledNumberType(25)},
+	}
+
+	result, success := UpdateList(false, existingData, newData, nil, nil, nil)
+	assert.True(t, success)
+	assert.Equal(t, expectedResult, result)
+
+	// no matching entry: added as a new entry
+	newData = []MeasurementDataType{{MeasurementId: util.Ptr(MeasurementIdType(3)), Value: NewScaledNumberType(30)}}
+
+	result, success = UpdateList(false, existingData, newData, nil, nil, nil)
+	assert.True(t, success)
+	assert.Len(t, result, 3)
+	assert.Equal(t, newData[0], result[2])
+}
+
 func TestUpdateList_ItemWithNoIdentifier(t *testing.T) {
 	existingData := []TestUpdateData{{Id: util.Ptr(uint(1)), DataItem: util.Ptr(int(1))}, {Id: util.Ptr(uint(2)), DataItem: util.Ptr(int(2))}}
 	newData := []TestUpdateData{{DataItem: util.Ptr(int(3))}}
