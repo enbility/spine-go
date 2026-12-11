@@ -2,11 +2,11 @@ package spine
 
 import (
 	"encoding/json"
-	"regexp"
 	"testing"
 
 	"github.com/enbility/spine-go/api"
 	"github.com/enbility/spine-go/model"
+	"github.com/enbility/spine-go/util"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/suite"
 )
@@ -316,13 +316,23 @@ func (s *NodeManagementSuite) TestDetailedDiscovery_RecvNotifyAddedAndRemoved() 
 	_, _ = s.remoteDevice.HandleSpineMesssage(loadFileData(s.T(), wallbox_detaileddiscoverydata_recv_reply_file_path))
 	assert.NotNil(s.T(), s.remoteDevice.Entity([]model.AddressEntityType{1}))
 
-	msg := string(loadFileData(s.T(), wallbox_detaileddiscoverydata_recv_notify_remove_file_path))
-	msg = regexp.MustCompile(`(?s)"entityInformation":\s*\[.*?"removed"\s*}\s*}\s*\]`).ReplaceAllString(msg, `"entityInformation": [
-		{"description": {"entityAddress": {"entity": [2]}, "entityType": "EV", "lastStateChange": "added"}},
-		{"description": {"entityAddress": {"entity": [1]}, "entityType": "EVSE", "lastStateChange": "removed"}}
-	]`)
+	var dg model.Datagram
+	assert.NoError(s.T(), json.Unmarshal(loadFileData(s.T(), wallbox_detaileddiscoverydata_recv_notify_remove_file_path), &dg))
+	entity := func(id model.AddressEntityType, eType model.EntityTypeType, change model.NetworkManagementStateChangeType) model.NodeManagementDetailedDiscoveryEntityInformationType {
+		return model.NodeManagementDetailedDiscoveryEntityInformationType{Description: &model.NetworkManagementEntityDescriptionDataType{
+			EntityAddress:   &model.EntityAddressType{Entity: []model.AddressEntityType{id}},
+			EntityType:      util.Ptr(eType),
+			LastStateChange: util.Ptr(change),
+		}}
+	}
+	dg.Datagram.Payload.Cmd[0].NodeManagementDetailedDiscoveryData.EntityInformation = []model.NodeManagementDetailedDiscoveryEntityInformationType{
+		entity(2, model.EntityTypeTypeEV, model.NetworkManagementStateChangeTypeAdded),
+		entity(1, model.EntityTypeTypeEVSE, model.NetworkManagementStateChangeTypeRemoved),
+	}
+	msg, err := json.Marshal(dg)
+	assert.NoError(s.T(), err)
 
-	msgCounter, _ := s.remoteDevice.HandleSpineMesssage([]byte(msg))
+	msgCounter, _ := s.remoteDevice.HandleSpineMesssage(msg)
 	waitForAck(s.T(), msgCounter, s.writeHandler)
 
 	assert.Nil(s.T(), s.remoteDevice.Entity([]model.AddressEntityType{1}))
