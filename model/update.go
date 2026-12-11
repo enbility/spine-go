@@ -218,20 +218,34 @@ func UpdateList[T any](remoteWrite bool, existingData []T, newData []T, filterPa
 		return existingData, success
 	}
 
-	// STEP 4: Handle incomplete identifiers (SPINE Table 7 semantics)
-	// When entries lack complete key information, apply "update all" semantics
-	// by copying the provided data to all existing entries. This follows SPINE
-	// specification Table 7 for cmdOptions combinations with classifier "notify".
-	// NOTE: SPINE spec is ambiguous about partial identifier handling in composite keys
-	if len(newData) > 0 && !HasIdentifiers(newData[0]) {
-		// No complete identifiers --> copy data to all existing items
-		// This implements SPINE "broadcast update" semantics for incomplete keys
+	// STEP 4: Handle missing identifiers (SPINE Table 6/7 semantics)
+	// List items without any identifier are applied to all existing entries.
+	if len(newData) > 0 && !hasAnyIdentifier(newData[0]) {
+		// No identifiers --> copy data to all existing items
 		newData, noErrors := copyToAllData(remoteWrite, existingData, &newData[0])
 		if !noErrors {
 			success = false
 		}
 		return newData, success
 	}
+
+	// STEP 4b: Items with only some identifiers set (e.g. sub-identifiers omitted,
+	// SPINE Resource Spec 3.4.2.2) update all entries whose set identifiers match.
+	// Items matching no entry are added by the merge.
+	var mergeData []T
+	for i := range newData {
+		if !HasIdentifiers(newData[i]) {
+			matched, noErrors := copyToMatchingData(remoteWrite, existingData, &newData[i])
+			if !noErrors {
+				success = false
+			}
+			if matched {
+				continue
+			}
+		}
+		mergeData = append(mergeData, newData[i])
+	}
+	newData = mergeData
 
 	// STEP 5: Merge new data with existing entries
 	// Combine the filtered new data with existing data using SPINE merge semantics.
@@ -923,6 +937,34 @@ func copyToAllData[T any](remoteWrite bool, existingData []T, newData *T) ([]T, 
 	return existingData, success
 }
 
+// copyToMatchingData copies newData to all entries whose identifiers match the
+// identifiers set in newData. It returns whether any entry matched.
+func copyToMatchingData[T any](remoteWrite bool, existingData []T, newData *T) (bool, bool) {
+	matched, success := false, true
+
+	keys := fieldNamesWithEEBusTag(EEBusTagKey, *newData)
+	nv := reflect.ValueOf(newData).Elem()
+
+	for i := range existingData {
+		ev := reflect.ValueOf(&existingData[i]).Elem()
+		if !slices.ContainsFunc(keys, func(key string) bool {
+			nf, ef := nv.FieldByName(key), ev.FieldByName(key)
+			return !nf.IsNil() && (ef.IsNil() || nf.Elem().Interface() != ef.Elem().Interface())
+		}) {
+			matched = true
+
+			if remoteWrite && !writeAllowed(existingData[i]) {
+				success = false
+				continue
+			}
+
+			CopyNonNilDataFromItemToItem(newData, &existingData[i])
+		}
+	}
+
+	return matched, success
+}
+
 // deleteFilteredData executes selective deletion operations based on filter criteria.
 //
 // This function implements SPINE's delete filter semantics, supporting both
@@ -1237,4 +1279,13 @@ func CopyNonNilDataFromItemToItem[T any](source *T, destination *T) {
 		// Copy source field value to destination
 		f.Set(value)
 	}
+}
+
+// hasAnyIdentifier returns true if at least one identifier is set or the type has no identifiers.
+func hasAnyIdentifier(data any) bool {
+	keys := fieldNamesWithEEBusTag(EEBusTagKey, data)
+	v := reflect.ValueOf(data)
+	return len(keys) == 0 || slices.ContainsFunc(keys, func(key string) bool {
+		return !v.FieldByName(key).IsNil()
+	})
 }
