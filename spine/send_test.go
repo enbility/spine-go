@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/enbility/spine-go/model"
 	"github.com/enbility/spine-go/util"
@@ -67,6 +68,31 @@ func Test_Cache(t *testing.T) {
 		assert.NotEqual(t, *msgCounter, *msgCounter4)
 		assert.NotEqual(t, *msgCounter3, *msgCounter4)
 	}
+}
+
+func Test_Cache_Expiry(t *testing.T) {
+	temp := &WriteMessageHandler{}
+	sut := NewSender(temp).(*Sender)
+
+	senderAddress := featureAddressType(1, NewEntityAddressType("Sender", []uint{1}))
+	destinationAddress := featureAddressType(2, NewEntityAddressType("destination", []uint{1}))
+	cmd := []model.CmdType{{DeviceClassificationManufacturerData: &model.DeviceClassificationManufacturerDataType{}}}
+
+	msgCounter, err := sut.Request(model.CmdClassifierTypeRead, senderAddress, destinationAddress, false, cmd)
+	assert.NoError(t, err)
+
+	// unanswered request older than the default max response delay (PS 5.2.5.3)
+	sut.muxReadCache.Lock()
+	entry := sut.reqMsgCache[*msgCounter]
+	entry.sent = entry.sent.Add(-defaultMaxResponseDelay - time.Second)
+	sut.reqMsgCache[*msgCounter] = entry
+	sut.muxReadCache.Unlock()
+
+	msgCounter2, err := sut.Request(model.CmdClassifierTypeRead, senderAddress, destinationAddress, false, cmd)
+	assert.NoError(t, err)
+	assert.NotEqual(t, *msgCounter, *msgCounter2)
+	assert.Len(t, temp.sentMessages, 2)
+	assert.False(t, sut.hasMsgCounterInCache(*msgCounter))
 }
 
 func TestSender_Reply_MsgCounter(t *testing.T) {

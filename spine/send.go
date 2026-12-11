@@ -9,6 +9,7 @@ import (
 	"sort"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	shipapi "github.com/enbility/ship-go/api"
 	"github.com/enbility/ship-go/logging"
@@ -18,7 +19,12 @@ import (
 	"github.com/golanguzb70/lrucache"
 )
 
-type reqMsgCacheData map[model.MsgCounterType]string
+type reqMsgCacheEntry struct {
+	hash string
+	sent time.Time
+}
+
+type reqMsgCacheData map[model.MsgCounterType]reqMsgCacheEntry
 
 type Sender struct {
 	msgNum uint64 // 64bit values need to be defined on top of the struct to make atomic commands work on 32bit systems
@@ -100,11 +106,16 @@ func (c *Sender) hashForMessage(destinationAddress *model.FeatureAddressType, cm
 }
 
 func (c *Sender) msgCounterForHashFromCache(hash string) *model.MsgCounterType {
-	c.muxReadCache.RLock()
-	defer c.muxReadCache.RUnlock()
+	c.muxReadCache.Lock()
+	defer c.muxReadCache.Unlock()
 
-	for msgCounter, h := range c.reqMsgCache {
-		if h == hash {
+	for msgCounter, entry := range c.reqMsgCache {
+		// requests unanswered after the default max response delay are considered lost (PS 5.2.5.3)
+		if time.Since(entry.sent) > defaultMaxResponseDelay {
+			delete(c.reqMsgCache, msgCounter)
+			continue
+		}
+		if entry.hash == hash {
 			return &msgCounter
 		}
 	}
@@ -138,7 +149,7 @@ func (c *Sender) addMsgCounterHashToCache(msgCounter model.MsgCounterType, hash 
 		delete(c.reqMsgCache, model.MsgCounterType(oldestKey))
 	}
 
-	c.reqMsgCache[msgCounter] = hash
+	c.reqMsgCache[msgCounter] = reqMsgCacheEntry{hash: hash, sent: time.Now()}
 }
 
 // we need to remove the msgCounter from the cache, if we have it cached
