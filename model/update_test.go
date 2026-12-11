@@ -396,3 +396,22 @@ func TestUpdateList_DeleteSelector(t *testing.T) {
 	assert.Equal(t, expectedResult, result)
 }
 */
+func TestUpdateList_PartialSelectorUpdatesAllMatches(t *testing.T) {
+	existingData := []MeasurementDataType{
+		{MeasurementId: util.Ptr(MeasurementIdType(1)), ValueType: util.Ptr(MeasurementValueTypeTypeValue), Value: NewScaledNumberType(10)},
+		{MeasurementId: util.Ptr(MeasurementIdType(1)), ValueType: util.Ptr(MeasurementValueTypeTypeMinValue), Value: NewScaledNumberType(5)},
+		{MeasurementId: util.Ptr(MeasurementIdType(2)), ValueType: util.Ptr(MeasurementValueTypeTypeValue), Value: NewScaledNumberType(20)},
+	}
+	newData := []MeasurementDataType{{ValueState: util.Ptr(MeasurementValueStateTypeError)}}
+
+	filterPartial := NewFilterTypePartial()
+	filterPartial.MeasurementListDataSelectors = &MeasurementListDataSelectorsType{
+		MeasurementId: util.Ptr(MeasurementIdType(1)),
+	}
+
+	result, success := UpdateList(false, existingData, newData, filterPartial, nil, nil)
+	assert.True(t, success)
+	assert.Equal(t, util.Ptr(MeasurementValueStateTypeError), result[0].ValueState)
+	assert.Equal(t, util.Ptr(MeasurementValueStateTypeError), result[1].ValueState)
+	assert.Nil(t, result[2].ValueState)
+}
