@@ -6,6 +6,7 @@ import (
 
 	"github.com/enbility/spine-go/api"
 	"github.com/enbility/spine-go/model"
+	"github.com/enbility/spine-go/util"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/suite"
 )
@@ -308,4 +309,27 @@ func (s *NodeManagementSuite) TestDetailedDiscovery_RecvNotifyFromCertificationR
 		loadFileData(s.T(), "./testdata/nm_detaileddiscoverydata_recv_notify_cert_data005.json"))
 
 	assertNotifyAcknowledged(s.T(), s.writeHandler, msgCounter)
+}
+
+// a notify removing entity 0 must not remove the DeviceInformation entity with the primary NodeManagement
+func (s *NodeManagementSuite) TestDetailedDiscovery_RecvNotifyRemoveEntityZero() {
+	_, _ = s.remoteDevice.HandleSpineMesssage(loadFileData(s.T(), wallbox_detaileddiscoverydata_recv_reply_file_path))
+
+	var dg model.Datagram
+	assert.NoError(s.T(), json.Unmarshal(loadFileData(s.T(), wallbox_detaileddiscoverydata_recv_notify_remove_file_path), &dg))
+	dg.Datagram.Payload.Cmd[0].NodeManagementDetailedDiscoveryData.EntityInformation = []model.NodeManagementDetailedDiscoveryEntityInformationType{{
+		Description: &model.NetworkManagementEntityDescriptionDataType{
+			EntityAddress:   &model.EntityAddressType{Entity: []model.AddressEntityType{0}},
+			EntityType:      util.Ptr(model.EntityTypeTypeDeviceInformation),
+			LastStateChange: util.Ptr(model.NetworkManagementStateChangeTypeRemoved),
+		},
+	}}
+	msg, err := json.Marshal(dg)
+	assert.NoError(s.T(), err)
+
+	msgCounter, _ := s.remoteDevice.HandleSpineMesssage(msg)
+	waitForAck(s.T(), msgCounter, s.writeHandler)
+
+	assert.NotNil(s.T(), s.remoteDevice.Entity(DeviceInformationAddressEntity))
+	assert.NotPanics(s.T(), func() { s.remoteDevice.UseCases() })
 }
