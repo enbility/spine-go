@@ -131,10 +131,6 @@ func (d *DeviceRemote) FeatureByAddress(address *model.FeatureAddressType) api.F
 
 // Get the feature for a given entity, feature type and feature role
 func (r *DeviceRemote) FeatureByEntityTypeAndRole(entity api.EntityRemoteInterface, featureType model.FeatureTypeType, role model.RoleType) api.FeatureRemoteInterface {
-	if len(r.entities) < 1 {
-		return nil
-	}
-
 	r.entitiesMutex.Lock()
 	defer r.entitiesMutex.Unlock()
 

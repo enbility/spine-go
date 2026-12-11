@@ -3,6 +3,7 @@ package spine
 import (
 	"encoding/json"
 	"reflect"
+	"sync"
 	"testing"
 
 	"github.com/enbility/spine-go/api"
@@ -546,4 +547,19 @@ func Test_fixupSliceFields(t *testing.T) {
 			assert.Contains(t, string(result), tt.contains)
 		})
 	}
+}
+
+func (s *DeviceRemoteSuite) Test_FeatureByEntityTypeAndRole_ConcurrentAddEntity() {
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		for i := 0; i < 1000; i++ {
+			s.remoteDevice.AddEntity(NewEntityRemote(s.remoteDevice, model.EntityTypeTypeEVSE, []model.AddressEntityType{model.AddressEntityType(i + 10)}))
+		}
+	}()
+	for i := 0; i < 1000; i++ {
+		_ = s.remoteDevice.FeatureByEntityTypeAndRole(s.remoteEntity, model.FeatureTypeTypeDeviceDiagnosis, model.RoleTypeServer)
+	}
+	wg.Wait()
 }
