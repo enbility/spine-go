@@ -96,9 +96,9 @@ func (r *NodeManagement) createSubscriptionAddMissingDeviceAddresses(message *ap
 // adds potentially missing device addresses to the subscription data according to SPINE protocol spec 7.4.4
 func (r *NodeManagement) deleteSubscriptionAddMissingDeviceAddresses(message *api.Message, data *model.SubscriptionManagementDeleteCallType) *model.SubscriptionManagementDeleteCallType {
 	if data.ClientAddress.Device == nil && data.ServerAddress.Device == nil {
-		// if both are missing, then client has to be the recipient, and server the sender
-		data.ClientAddress.Device = r.Device().Address()
-		data.ServerAddress.Device = message.DeviceRemote.Address()
+		// if both are missing, then client has to be the sender, and server the recipient
+		data.ClientAddress.Device = message.DeviceRemote.Address()
+		data.ServerAddress.Device = r.Device().Address()
 	} else if data.ClientAddress.Device == nil {
 		// only the recipient address may be missing
 		data.ClientAddress.Device = r.Device().Address()
