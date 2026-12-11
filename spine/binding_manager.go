@@ -143,6 +143,11 @@ func (c *BindingManager) RemoveBinding(remoteDevice api.DeviceRemoteInterface, d
 
 	nodeMgmt.SetData(model.FunctionTypeNodeManagementBindingData, newBindingData)
 
+	// the remote device may already be unregistered, then there is no one to inform
+	if remoteDevice == nil {
+		return nil
+	}
+
 	for _, item := range deletedBindings {
 		// inform about every deleted binding
 		if localFeature, remoteFeature, _, _, err := addressDetails(c.localDevice, remoteDevice, item.ClientAddress, item.ServerAddress); err == nil {
