@@ -95,11 +95,18 @@ func (r *FeatureRemote) SetMaxResponseDelay(delay *model.MaxResponseDelayType) {
 	if delay == nil {
 		return
 	}
+
+	// only values larger than zero replace the default (PS 5.2.5.3)
+	r.maxResponseDelay = nil
+
 	p, err := period.Parse(string(*delay))
 	if err != nil {
-		r.maxResponseDelay = util.Ptr(p.DurationApprox())
-	} else {
 		logging.Log().Debug(err)
+		return
+	}
+
+	if d := p.DurationApprox(); d > 0 {
+		r.maxResponseDelay = util.Ptr(d)
 	}
 }
 
