@@ -481,3 +481,36 @@ func (d *DeviceLocalTestSuite) Test_ProcessCmd() {
 	err = sut.ProcessCmd(datagram, remote)
 	assert.NotNil(d.T(), err)
 }
+
+// a datagram without addressSource or addressDestination is rejected instead of panicking
+func (d *DeviceLocalTestSuite) Test_ProcessCmd_MissingAddress() {
+	sut := NewDeviceLocal("brand", "model", "serial", "code", "address", model.DeviceTypeTypeEnergyManagementSystem, model.NetworkManagementFeatureSetTypeSmart)
+
+	ski := "test"
+	_ = sut.SetupRemoteDevice(ski, d)
+	remote := sut.RemoteDeviceForSki(ski)
+
+	address := &model.FeatureAddressType{
+		Entity:  []model.AddressEntityType{0},
+		Feature: util.Ptr(model.AddressFeatureType(0)),
+	}
+
+	for _, header := range []model.HeaderType{
+		{AddressDestination: address},
+		{AddressSource: address},
+	} {
+		header.MsgCounter = util.Ptr(model.MsgCounterType(1))
+		header.CmdClassifier = util.Ptr(model.CmdClassifierTypeRead)
+
+		datagram := model.DatagramType{
+			Header: header,
+			Payload: model.PayloadType{
+				Cmd: []model.CmdType{{NodeManagementDetailedDiscoveryData: &model.NodeManagementDetailedDiscoveryDataType{}}},
+			},
+		}
+
+		assert.NotPanics(d.T(), func() {
+			assert.Error(d.T(), sut.ProcessCmd(datagram, remote))
+		})
+	}
+}
