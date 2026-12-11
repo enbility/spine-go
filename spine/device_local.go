@@ -382,12 +382,12 @@ func (r *DeviceLocal) ProcessCmd(datagram model.DatagramType, remoteDevice api.D
 	remoteFeature := remoteDevice.FeatureByAddress(datagram.Header.AddressSource)
 	if remoteFeature == nil {
 		err := fmt.Errorf("invalid remote feature address: '%s'", datagram.Header.AddressSource)
-		// requests SHALL be answered (SPINE 5.2.4), even from a feature missing in the detailed discovery
-		if cmdClassifier != nil && slices.Contains([]model.CmdClassifierType{
-			model.CmdClassifierTypeRead,
-			model.CmdClassifierTypeWrite,
-			model.CmdClassifierTypeCall}, *cmdClassifier) {
-			_ = remoteDevice.Sender().ResultError(&datagram.Header, destAddr, model.NewErrorType(model.ErrorNumberTypeDestinationUnknown, err.Error()))
+		// reads are always answered, writes and calls only if an acknowledgement is requested (SPINE 5.2.4)
+		if cmdClassifier != nil {
+			ack := datagram.Header.AckRequest != nil && *datagram.Header.AckRequest
+			if *cmdClassifier == model.CmdClassifierTypeRead || (ack && (*cmdClassifier == model.CmdClassifierTypeWrite || *cmdClassifier == model.CmdClassifierTypeCall)) {
+				_ = remoteDevice.Sender().ResultError(&datagram.Header, destAddr, model.NewErrorType(model.ErrorNumberTypeDestinationUnknown, err.Error()))
+			}
 		}
 		return err
 	}
