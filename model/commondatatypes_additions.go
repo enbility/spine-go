@@ -115,11 +115,8 @@ func NewTimeType(t string) *TimeType {
 func (s *TimeType) GetTime() (time.Time, error) {
 	allowedFormats := []string{
 		"15:04:05.999999999",
-		"15:04:05.999999999Z",
 		"15:04:05",
-		"15:04:05Z",
-		"15:04:05+07:00",
-		"15:04:05-07:00",
+		"15:04:05Z07:00",
 	}
 
 	for _, format := range allowedFormats {
@@ -142,8 +139,7 @@ func NewDateType(t string) *DateType {
 func (d *DateType) GetTime() (time.Time, error) {
 	allowedFormats := []string{
 		"2006-01-02",
-		"2006-01-02Z",
-		"2006-01-02+07:00",
+		"2006-01-02Z07:00",
 	}
 
 	for _, format := range allowedFormats {
