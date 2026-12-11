@@ -205,8 +205,8 @@ func TestNodemanagement_SubscriptionCalls(t *testing.T) {
 	subscriptionDelete.ServerAddress.Device = nil
 	dataDelete = sut.deleteSubscriptionAddMissingDeviceAddresses(&dataMsg, subscriptionDelete)
 	assert.NotNil(t, dataDelete)
-	assert.Equal(t, *dataDelete.ClientAddress.Device, *localDevice.Address())
-	assert.Equal(t, *dataDelete.ServerAddress.Device, *remoteDevice.Address())
+	assert.Equal(t, *dataDelete.ClientAddress.Device, *remoteDevice.Address())
+	assert.Equal(t, *dataDelete.ServerAddress.Device, *localDevice.Address())
 
 	subscriptionDelete.ClientAddress.Device = nil
 	subscriptionDelete.ServerAddress.Device = remoteDevice.Address()

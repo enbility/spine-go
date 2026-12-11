@@ -208,8 +208,8 @@ func TestNodemanagement_BindingCalls(t *testing.T) {
 	bindingDelete.ServerAddress.Device = nil
 	dataDelete = sut.deleteBindingAddMissingDeviceAddresses(&dataMsg, bindingDelete)
 	assert.NotNil(t, dataDelete)
-	assert.Equal(t, *dataDelete.ClientAddress.Device, *localDevice.Address())
-	assert.Equal(t, *dataDelete.ServerAddress.Device, *remoteDevice.Address())
+	assert.Equal(t, *dataDelete.ClientAddress.Device, *remoteDevice.Address())
+	assert.Equal(t, *dataDelete.ServerAddress.Device, *localDevice.Address())
 
 	bindingDelete.ClientAddress.Device = nil
 	bindingDelete.ServerAddress.Device = remoteDevice.Address()
