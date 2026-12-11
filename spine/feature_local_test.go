@@ -1285,3 +1285,81 @@ func (s *LocalFeatureTestSuite) TestBindToRemote_NilFeature() {
 		assert.NotNil(s.T(), err)
 	})
 }
+
+func (s *LocalFeatureTestSuite) Test_Write_Callback_ApprovalRacesTimeout() {
+	tempLSFWrite := s.localServerFeatureWrite
+	tempLSFWrite.SetWriteApprovalTimeout(time.Millisecond * 10)
+
+	// approvals are given manually below
+	cb := func(msg *api.Message) {}
+	tempLSFWrite.AddWriteApprovalCallback(cb)
+
+	msg := &api.Message{
+		RequestHeader: &model.HeaderType{
+			MsgCounter: util.Ptr(model.MsgCounterType(1)),
+			AckRequest: util.Ptr(true),
+		},
+		CmdClassifier: model.CmdClassifierTypeWrite,
+		FeatureRemote: s.remoteSubFeature,
+		DeviceRemote:  s.remoteSubFeature.Device(),
+		Cmd: model.CmdType{
+			LoadControlLimitListData: &model.LoadControlLimitListDataType{},
+		},
+	}
+
+	// the timeout answers the write, the late approval must not apply it (no ResultSuccess)
+	timedOut := make(chan struct{})
+	s.senderMock.EXPECT().ResultError(mock.Anything, mock.Anything, mock.Anything).Return(nil).Once().
+		Run(func(mock.Arguments) { close(timedOut) })
+
+	assert.Nil(s.T(), tempLSFWrite.HandleMessage(msg))
+
+	// stall the approval while the timeout fires
+	fl := tempLSFWrite.(*FeatureLocal)
+	fl.muxWriteReceived.Lock()
+	approved := make(chan struct{})
+	go func() {
+		defer close(approved)
+		tempLSFWrite.ApproveOrDenyWrite(msg, model.ErrorType{ErrorNumber: 0})
+	}()
+	time.Sleep(time.Millisecond * 100)
+	fl.muxWriteReceived.Unlock()
+
+	<-approved
+	<-timedOut
+}
+
+func (s *LocalFeatureTestSuite) Test_Write_Callback_Two_TimeoutDropsApprovalCount() {
+	tempLSFWrite := s.localServerFeatureWrite
+	tempLSFWrite.SetWriteApprovalTimeout(time.Millisecond * 10)
+
+	// approvals are given manually below, a second approval is never sent
+	cb := func(msg *api.Message) {}
+	tempLSFWrite.AddWriteApprovalCallback(cb)
+	tempLSFWrite.AddWriteApprovalCallback(cb)
+
+	msg := &api.Message{
+		RequestHeader: &model.HeaderType{
+			MsgCounter: util.Ptr(model.MsgCounterType(1)),
+		},
+		CmdClassifier: model.CmdClassifierTypeWrite,
+		FeatureRemote: s.remoteSubFeature,
+		DeviceRemote:  s.remoteSubFeature.Device(),
+		Cmd: model.CmdType{
+			LoadControlLimitListData: &model.LoadControlLimitListDataType{},
+		},
+	}
+
+	timedOut := make(chan struct{})
+	s.senderMock.EXPECT().ResultError(mock.Anything, mock.Anything, mock.Anything).Return(nil).Once().
+		Run(func(mock.Arguments) { close(timedOut) })
+
+	assert.Nil(s.T(), tempLSFWrite.HandleMessage(msg))
+	tempLSFWrite.ApproveOrDenyWrite(msg, model.ErrorType{ErrorNumber: 0})
+	<-timedOut
+
+	fl := tempLSFWrite.(*FeatureLocal)
+	fl.muxWriteReceived.Lock()
+	defer fl.muxWriteReceived.Unlock()
+	assert.NotContains(s.T(), fl.writeApprovalReceived[msg.DeviceRemote.Ski()], *msg.RequestHeader.MsgCounter)
+}
