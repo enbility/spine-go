@@ -268,6 +268,9 @@ func (r *FeatureLocal) SetWriteApprovalTimeout(duration time.Duration) {
 }
 
 func (r *FeatureLocal) CleanWriteApprovalCaches(ski string) {
+	// same lock order as ApproveOrDenyWrite
+	r.muxWriteReceived.Lock()
+	defer r.muxWriteReceived.Unlock()
 	r.muxResponseCB.Lock()
 	defer r.muxResponseCB.Unlock()
 
