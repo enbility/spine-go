@@ -967,33 +967,20 @@ func deleteFilteredData[T any](remoteWrite bool, existingData []T, filterData *F
 
 	var result []T
 	for i := range existingData {
-		writeAllowed := writeAllowed(existingData[i])
-		if !writeAllowed && remoteWrite {
-			success = false
+		// entries not matching the selector are not affected by the delete
+		if filterData.Selector != nil && !filterData.SelectorMatch(util.Ptr(existingData[i])) {
+			result = append(result, existingData[i])
 			continue
 		}
 
-		if filterData.Selector != nil && filterData.Elements != nil {
-			// selector and elements filter
+		if remoteWrite && !writeAllowed(existingData[i]) {
+			success = false
+			result = append(result, existingData[i])
+			continue
+		}
 
-			// remove the fields defined in element if the item matches
-			if filterData.SelectorMatch(util.Ptr(existingData[i])) {
-				RemoveElementFromItem(&existingData[i], filterData.Elements)
-				result = append(result, existingData[i])
-			} else {
-				result = append(result, existingData[i])
-			}
-		} else if filterData.Selector != nil {
-			// only selector filter
-
-			// remove the whole item if the item matches
-			if !filterData.SelectorMatch(util.Ptr(existingData[i])) {
-				result = append(result, existingData[i])
-			}
-		} else {
-			// only elements filter
-
-			// remove the fields defined in element
+		if filterData.Elements != nil {
+			// remove the fields defined in elements
 			RemoveElementFromItem(&existingData[i], filterData.Elements)
 			result = append(result, existingData[i])
 		}

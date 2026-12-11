@@ -168,6 +168,29 @@ func TestUpdateList_FilterDelete(t *testing.T) {
 	assert.Equal(t, expectedResult, result)
 }
 
+func TestUpdateList_RemoteDeleteIgnoresUnselectedReadOnlyEntries(t *testing.T) {
+	existingData := []LoadControlLimitDataType{
+		{LimitId: util.Ptr(LoadControlLimitIdType(1)), IsLimitChangeable: util.Ptr(false), Value: NewScaledNumberType(10)},
+		{LimitId: util.Ptr(LoadControlLimitIdType(2)), IsLimitChangeable: util.Ptr(true), Value: NewScaledNumberType(20)},
+	}
+
+	filterDelete := &FilterType{CmdControl: &CmdControlType{Delete: &ElementTagType{}}}
+	filterDelete.LoadControlLimitListDataSelectors = &LoadControlLimitListDataSelectorsType{
+		LimitId: util.Ptr(LoadControlLimitIdType(2)),
+	}
+
+	result, success := UpdateList(true, existingData, nil, nil, filterDelete, nil)
+	assert.True(t, success)
+	assert.Equal(t, existingData[:1], result)
+
+	// deleting the read-only entry fails and keeps all entries
+	filterDelete.LoadControlLimitListDataSelectors.LimitId = util.Ptr(LoadControlLimitIdType(1))
+
+	result, success = UpdateList(true, existingData, nil, nil, filterDelete, nil)
+	assert.False(t, success)
+	assert.Equal(t, existingData, result)
+}
+
 func TestRemoveFieldFromType(t *testing.T) {
 	items := &LoadControlLimitListDataType{
 		LoadControlLimitData: []LoadControlLimitDataType{
