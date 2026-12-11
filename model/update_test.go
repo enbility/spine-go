@@ -93,13 +93,47 @@ func TestUpdateList_ItemWithNoIdentifier(t *testing.T) {
 	assert.True(t, boolV)
 	assert.Equal(t, expectedResult, result)
 
-	expectedResult = []TestUpdateData{{Id: util.Ptr(uint(1)), DataItem: util.Ptr(int(3))}, {Id: util.Ptr(uint(2)), DataItem: util.Ptr(int(3))}}
+	expectedResult = []TestUpdateData{{Id: util.Ptr(uint(1)), DataItem: util.Ptr(int(1))}, {Id: util.Ptr(uint(2)), DataItem: util.Ptr(int(2))}}
 
 	// Act
 	result, boolV = UpdateList(true, existingData, newData, nil, nil, nil)
 
 	assert.False(t, boolV)
 	assert.Equal(t, expectedResult, result)
+}
+
+func TestUpdateList_DoesNotModifyExistingData(t *testing.T) {
+	existingData := []LoadControlLimitDataType{
+		{LimitId: util.Ptr(LoadControlLimitIdType(0)), IsLimitChangeable: util.Ptr(true), Value: NewScaledNumberType(10)},
+		{LimitId: util.Ptr(LoadControlLimitIdType(1)), IsLimitChangeable: util.Ptr(false), Value: NewScaledNumberType(20)},
+	}
+	snapshot := []LoadControlLimitDataType{existingData[0], existingData[1]}
+
+	// rejected remote write without identifier
+	newData := []LoadControlLimitDataType{{Value: NewScaledNumberType(99)}}
+	_, success := UpdateList(true, existingData, newData, nil, nil, nil)
+	assert.False(t, success)
+	assert.Equal(t, snapshot, existingData)
+
+	// partial update with selector
+	filterPartial := NewFilterTypePartial()
+	filterPartial.LoadControlLimitListDataSelectors = &LoadControlLimitListDataSelectorsType{
+		LimitId: util.Ptr(LoadControlLimitIdType(0)),
+	}
+	result, success := UpdateList(false, existingData, newData, filterPartial, nil, nil)
+	assert.True(t, success)
+	assert.Equal(t, 99.0, result[0].Value.GetValue())
+	assert.Equal(t, snapshot, existingData)
+
+	// delete elements
+	filterDelete := &FilterType{CmdControl: &CmdControlType{Delete: &ElementTagType{}}}
+	filterDelete.LoadControlLimitDataElements = &LoadControlLimitDataElementsType{
+		Value: &ScaledNumberElementsType{},
+	}
+	result, success = UpdateList(false, existingData, nil, nil, filterDelete, nil)
+	assert.True(t, success)
+	assert.Nil(t, result[0].Value)
+	assert.Equal(t, snapshot, existingData)
 }
 
 func TestUpdateList_FilterDelete(t *testing.T) {

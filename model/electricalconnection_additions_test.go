@@ -281,10 +281,10 @@ func TestElectricalConnectionPermittedValueSetListDataType_Update_Modify_Selecto
 	}
 
 	// Act
-	_, success := sut.UpdateList(false, false, &newData, partial, nil, nil)
+	result, success := sut.UpdateList(false, false, &newData, partial, nil, nil)
 	assert.True(t, success)
 
-	data := sut.ElectricalConnectionPermittedValueSetData
+	data := result.([]ElectricalConnectionPermittedValueSetDataType)
 	// check the non changing items
 	assert.Equal(t, 4, len(data))
 	item1 := data[0]
@@ -302,7 +302,7 @@ func TestElectricalConnectionPermittedValueSetListDataType_Update_Modify_Selecto
 	assert.Equal(t, 16.0, rangeSet.Max.GetValue())
 
 	// check properties of updated item
-	item2 := sut.ElectricalConnectionPermittedValueSetData[1]
+	item2 := data[1]
 	assert.Equal(t, 0, int(*item2.ElectricalConnectionId))
 	assert.Equal(t, 1, int(*item2.ParameterId))
 	assert.Equal(t, 1, len(item2.PermittedValueSet))
