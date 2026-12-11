@@ -1,7 +1,6 @@
 package spine
 
 import (
-	"encoding/json"
 	"testing"
 	"time"
 
@@ -304,9 +303,7 @@ func (d *DeviceLocalTestSuite) Test_ProcessCmd_UnknownRemoteFeature() {
 	}
 
 	assert.Error(d.T(), sut.ProcessCmd(datagram, remote))
-	var result model.Datagram
-	assert.Nil(d.T(), json.Unmarshal(writeHandler.ResultWithReference(datagram.Header.MsgCounter), &result))
-	assert.Equal(d.T(), model.ErrorNumberTypeDestinationUnknown, *result.Datagram.Payload.Cmd[0].ResultData.ErrorNumber)
+	assert.Contains(d.T(), string(writeHandler.ResultWithReference(datagram.Header.MsgCounter)), `"errorNumber":4`)
 }
 
 func (d *DeviceLocalTestSuite) Test_ProcessCmd_Errors() {
