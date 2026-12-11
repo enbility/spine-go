@@ -173,6 +173,9 @@ type Updater interface {
 func UpdateList[T any](remoteWrite bool, existingData []T, newData []T, filterPartial, filterDelete *FilterType, cmdFunction *FunctionType) ([]T, bool) {
 	success := true
 
+	// work on a copy, the helpers below modify entries in place
+	existingData = slices.Clone(existingData)
+
 	// STEP 1: Apply delete filters (Selective deletion)
 	// Process delete operations first to remove entries or fields before merging.
 	// This ensures deletions take precedence over updates in the operation sequence.
