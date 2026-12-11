@@ -197,8 +197,9 @@ func Merge[T any](remoteWrite bool, s1 []T, s2 []T) ([]T, bool) {
 		s2ItemHash := hashKey(s2Item)
 		_, exist := m1[s2ItemHash]
 		if !exist && !remoteWrite {
-			// only local updates can append data
-			result = append(result, s2Item)
+			// only local updates can append data; a repeated key is appended once with its last value, as in ToMap
+			result = append(result, m2[s2ItemHash])
+			m1[s2ItemHash] = s2Item
 		} else if !exist {
 			success = false
 		}

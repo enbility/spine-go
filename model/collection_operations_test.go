@@ -46,6 +46,26 @@ func TestUnion_NewData(t *testing.T) {
 	}
 }
 
+func TestUnion_NewDataRepeatedKey(t *testing.T) {
+	existingData := []testStruct{
+		{Id: util.Ptr(uint(1)), Data: util.Ptr(string("data1"))},
+	}
+
+	newData := []testStruct{
+		{Id: util.Ptr(uint(2)), Data: util.Ptr(string("data2"))},
+		{Id: util.Ptr(uint(2)), Data: util.Ptr(string("data3"))},
+	}
+
+	result, boolV := Merge(false, existingData, newData)
+	assert.True(t, boolV)
+
+	if assert.Equal(t, 2, len(result)) {
+		assert.Equal(t, 1, int(*result[0].Id))
+		assert.Equal(t, 2, int(*result[1].Id))
+		assert.Equal(t, "data3", string(*result[1].Data))
+	}
+}
+
 func TestUnion_NewAndUpdateData(t *testing.T) {
 	existingData := []testStruct{
 		{Id: util.Ptr(uint(0)), Changeable: util.Ptr(true), Active: util.Ptr(true), Data: util.Ptr(string("data1"))},
