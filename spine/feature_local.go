@@ -14,13 +14,19 @@ import (
 	"github.com/enbility/spine-go/util"
 )
 
+// msgCounters are only unique per communication partner, so callbacks are keyed by remote device ski
+type responseCallbackKey struct {
+	ski        string // empty matches responses from any remote device
+	msgCounter model.MsgCounterType
+}
+
 type FeatureLocal struct {
 	*Feature
 
 	entity              api.EntityLocalInterface
 	functionDataMap     map[model.FunctionType]api.FunctionDataCmdInterface
 	muxResponseCB       sync.Mutex
-	responseMsgCallback map[model.MsgCounterType][]func(result api.ResponseMessage)
+	responseMsgCallback map[responseCallbackKey][]func(result api.ResponseMessage)
 	resultCallbacks     []func(result api.ResponseMessage)
 
 	writeTimeout           time.Duration
@@ -40,7 +46,7 @@ func NewFeatureLocal(id uint, entity api.EntityLocalInterface, ftype model.Featu
 			role),
 		entity:                entity,
 		functionDataMap:       make(map[model.FunctionType]api.FunctionDataCmdInterface),
-		responseMsgCallback:   make(map[model.MsgCounterType][]func(result api.ResponseMessage)),
+		responseMsgCallback:   make(map[responseCallbackKey][]func(result api.ResponseMessage)),
 		writeApprovalReceived: make(map[string]map[model.MsgCounterType]int),
 		pendingWriteApprovals: make(map[string]map[model.MsgCounterType]*time.Timer),
 		writeTimeout:          defaultMaxResponseDelay,
@@ -111,39 +117,67 @@ func (r *FeatureLocal) Functions() []model.FunctionType {
 }
 
 // Add a callback function to be invoked when SPINE message comes in with a given msgCounterReference value
+// from any remote device. Prefer AddRemoteResponseCallback, as msgCounters of different remote devices collide.
 //
 // Returns an error if the provided callback function for the msgCounter is already set
 func (r *FeatureLocal) AddResponseCallback(msgCounterReference model.MsgCounterType, function func(msg api.ResponseMessage)) error {
+	return r.addResponseCallback(responseCallbackKey{msgCounter: msgCounterReference}, function)
+}
+
+// Add a callback function to be invoked when SPINE message comes in from the remote device with a given msgCounterReference value
+//
+// Returns an error if the provided callback function for the msgCounter is already set
+func (r *FeatureLocal) AddRemoteResponseCallback(remoteDevice api.DeviceRemoteInterface, msgCounterReference model.MsgCounterType, function func(msg api.ResponseMessage)) error {
+	if remoteDevice == nil {
+		return errors.New("remote device is nil")
+	}
+
+	return r.addResponseCallback(responseCallbackKey{ski: remoteDevice.Ski(), msgCounter: msgCounterReference}, function)
+}
+
+func (r *FeatureLocal) addResponseCallback(key responseCallbackKey, function func(msg api.ResponseMessage)) error {
 	r.muxResponseCB.Lock()
 	defer r.muxResponseCB.Unlock()
 
-	if _, ok := r.responseMsgCallback[msgCounterReference]; ok {
-		for _, cb := range r.responseMsgCallback[msgCounterReference] {
-			if reflect.ValueOf(cb).Pointer() == reflect.ValueOf(function).Pointer() {
-				return errors.New("callback already set")
-			}
+	for _, cb := range r.responseMsgCallback[key] {
+		if reflect.ValueOf(cb).Pointer() == reflect.ValueOf(function).Pointer() {
+			return errors.New("callback already set")
 		}
 	}
 
-	r.responseMsgCallback[msgCounterReference] = append(r.responseMsgCallback[msgCounterReference], function)
+	r.responseMsgCallback[key] = append(r.responseMsgCallback[key], function)
 
 	return nil
 }
 
-func (r *FeatureLocal) processResponseMsgCallbacks(msgCounterReference model.MsgCounterType, msg api.ResponseMessage) {
+func (r *FeatureLocal) processResponseMsgCallbacks(msg api.ResponseMessage) {
 	r.muxResponseCB.Lock()
 	defer r.muxResponseCB.Unlock()
 
-	cbs, ok := r.responseMsgCallback[msgCounterReference]
-	if !ok {
-		return
+	keys := []responseCallbackKey{{msgCounter: msg.MsgCounterReference}}
+	if msg.DeviceRemote != nil && msg.DeviceRemote.Ski() != "" {
+		keys = append(keys, responseCallbackKey{ski: msg.DeviceRemote.Ski(), msgCounter: msg.MsgCounterReference})
 	}
 
-	for _, cb := range cbs {
-		go cb(msg)
-	}
+	for _, key := range keys {
+		for _, cb := range r.responseMsgCallback[key] {
+			go cb(msg)
+		}
 
-	delete(r.responseMsgCallback, msgCounterReference)
+		delete(r.responseMsgCallback, key)
+	}
+}
+
+// cleanResponseCallbacks drops the callbacks of a disconnected remote device, its msgCounters restart on reconnect
+func (r *FeatureLocal) cleanResponseCallbacks(ski string) {
+	r.muxResponseCB.Lock()
+	defer r.muxResponseCB.Unlock()
+
+	for key := range r.responseMsgCallback {
+		if key.ski == ski {
+			delete(r.responseMsgCallback, key)
+		}
+	}
 }
 
 // Add a callback function to be invoked when a result message comes in for this feature
@@ -474,7 +508,8 @@ func (r *FeatureLocal) SubscribeToRemote(remoteAddress *model.FeatureAddressType
 		return nil, model.NewErrorTypeFromString(err.Error())
 	}
 
-	_ = r.AddResponseCallback(*msgCounter, func(msg api.ResponseMessage) {
+	// the request is sent from the local NodeManagement, so its result is addressed there
+	_ = r.Device().NodeManagement().AddRemoteResponseCallback(remoteDevice, *msgCounter, func(msg api.ResponseMessage) {
 		r.subscribeResponseCallback(remoteDevice, remoteAddress, remoteFeatureType, msg)
 	})
 
@@ -520,7 +555,8 @@ func (r *FeatureLocal) RemoveRemoteSubscription(remoteAddress *model.FeatureAddr
 		return nil, model.NewErrorTypeFromString("device not found")
 	}
 
-	_ = r.AddResponseCallback(*msgCounter, func(msg api.ResponseMessage) {
+	// the request is sent from the local NodeManagement, so its result is addressed there
+	_ = r.Device().NodeManagement().AddRemoteResponseCallback(remoteDevice, *msgCounter, func(msg api.ResponseMessage) {
 		r.unsubscribeResponseCallback(remoteDevice, remoteAddress, msg)
 	})
 
@@ -600,7 +636,8 @@ func (r *FeatureLocal) BindToRemote(remoteAddress *model.FeatureAddressType) (*m
 		return nil, model.NewErrorTypeFromString(err.Error())
 	}
 
-	_ = r.AddResponseCallback(*msgCounter, func(msg api.ResponseMessage) {
+	// the request is sent from the local NodeManagement, so its result is addressed there
+	_ = r.Device().NodeManagement().AddRemoteResponseCallback(remoteDevice, *msgCounter, func(msg api.ResponseMessage) {
 		r.bindResponseCallback(remoteDevice, remoteAddress, remoteFeatureType, msg)
 	})
 
@@ -646,7 +683,8 @@ func (r *FeatureLocal) RemoveRemoteBinding(remoteAddress *model.FeatureAddressTy
 		return nil, model.NewErrorTypeFromString(err.Error())
 	}
 
-	_ = r.AddResponseCallback(*msgCounter, func(msg api.ResponseMessage) {
+	// the request is sent from the local NodeManagement, so its result is addressed there
+	_ = r.Device().NodeManagement().AddRemoteResponseCallback(remoteDevice, *msgCounter, func(msg api.ResponseMessage) {
 		r.unbindResponseCallback(remoteDevice, remoteAddress, msg)
 	})
 
@@ -752,7 +790,7 @@ func (r *FeatureLocal) processResult(message *api.Message) *model.ErrorType {
 		DeviceRemote:        message.DeviceRemote,
 	}
 
-	r.processResponseMsgCallbacks(*message.RequestHeader.MsgCounterReference, responseMsg)
+	r.processResponseMsgCallbacks(responseMsg)
 	r.processResultCallbacks(responseMsg)
 
 	return nil
@@ -831,7 +869,7 @@ func (r *FeatureLocal) processReply(message *api.Message) *model.ErrorType {
 		DeviceRemote:        message.DeviceRemote,
 	}
 
-	r.processResponseMsgCallbacks(*message.RequestHeader.MsgCounterReference, responseMsg)
+	r.processResponseMsgCallbacks(responseMsg)
 
 	return nil
 }

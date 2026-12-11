@@ -1285,3 +1285,74 @@ func (s *LocalFeatureTestSuite) TestBindToRemote_NilFeature() {
 		assert.NotNil(s.T(), err)
 	})
 }
+
+func (s *LocalFeatureTestSuite) resultMsg(featureRemote api.FeatureRemoteInterface, msgCounter model.MsgCounterType) *api.Message {
+	return &api.Message{
+		RequestHeader: &model.HeaderType{MsgCounterReference: util.Ptr(msgCounter)},
+		CmdClassifier: model.CmdClassifierTypeResult,
+		Cmd: model.CmdType{
+			ResultData: &model.ResultDataType{ErrorNumber: util.Ptr(model.ErrorNumberTypeNoError)},
+		},
+		FeatureRemote: featureRemote,
+		EntityRemote:  featureRemote.Entity(),
+		DeviceRemote:  featureRemote.Device(),
+	}
+}
+
+// subscribe and bind requests are sent from the local NodeManagement, so their results are addressed there
+func (s *LocalFeatureTestSuite) Test_SubscribeBindResultToNodeManagement() {
+	s.senderMock.On("Subscribe", mock.Anything, mock.Anything, mock.Anything).Return(util.Ptr(model.MsgCounterType(5)), nil)
+	s.senderMock.On("Bind", mock.Anything, mock.Anything, mock.Anything).Return(util.Ptr(model.MsgCounterType(6)), nil)
+	s.localDevice.AddRemoteDeviceForSki(s.remoteServerFeature.Device().Ski(), s.remoteServerFeature.Device())
+
+	_, err := s.localFeature.SubscribeToRemote(s.remoteServerFeature.Address())
+	assert.Nil(s.T(), err)
+	_, err = s.localFeature.BindToRemote(s.remoteServerFeature.Address())
+	assert.Nil(s.T(), err)
+
+	nm := s.localDevice.NodeManagement()
+	assert.Nil(s.T(), nm.HandleMessage(s.resultMsg(s.remoteServerFeature, 5)))
+	assert.Nil(s.T(), nm.HandleMessage(s.resultMsg(s.remoteServerFeature, 6)))
+
+	assert.Eventually(s.T(), func() bool {
+		return s.localFeature.HasSubscriptionToRemote(s.remoteServerFeature.Address()) &&
+			s.localFeature.HasBindingToRemote(s.remoteServerFeature.Address())
+	}, time.Second, 10*time.Millisecond)
+}
+
+// msgCounters are only unique per remote device, so a result must only run callbacks of its own device
+func (s *LocalFeatureTestSuite) Test_RemoteResponseCallbackPerDevice() {
+	called := make(chan string, 2)
+	assert.Nil(s.T(), s.localFeature.AddRemoteResponseCallback(s.remoteServerFeature.Device(), 5, func(msg api.ResponseMessage) {
+		called <- msg.DeviceRemote.Ski()
+	}))
+	assert.NotNil(s.T(), s.localFeature.AddRemoteResponseCallback(nil, 5, func(msg api.ResponseMessage) {}))
+
+	// same msgCounter from another device
+	assert.Nil(s.T(), s.localFeature.HandleMessage(s.resultMsg(s.remote2ServerFeature, 5)))
+	assert.Never(s.T(), func() bool { return len(called) > 0 }, 50*time.Millisecond, 10*time.Millisecond)
+
+	assert.Nil(s.T(), s.localFeature.HandleMessage(s.resultMsg(s.remoteServerFeature, 5)))
+	select {
+	case ski := <-called:
+		assert.Equal(s.T(), s.remoteServerFeature.Device().Ski(), ski)
+	case <-time.After(time.Second):
+		s.T().Fatal("callback not invoked")
+	}
+}
+
+func (s *LocalFeatureTestSuite) Test_RemoteResponseCallbackRemovedOnDisconnect() {
+	ski := s.remoteServerFeature.Device().Ski()
+	s.localDevice.AddRemoteDeviceForSki(ski, s.remoteServerFeature.Device())
+
+	called := make(chan struct{}, 1)
+	assert.Nil(s.T(), s.localFeature.AddRemoteResponseCallback(s.remoteServerFeature.Device(), 5, func(msg api.ResponseMessage) {
+		called <- struct{}{}
+	}))
+
+	s.localDevice.RemoveRemoteDevice(ski)
+
+	// msgCounters restart on reconnect
+	assert.Nil(s.T(), s.localFeature.HandleMessage(s.resultMsg(s.remoteServerFeature, 5)))
+	assert.Never(s.T(), func() bool { return len(called) > 0 }, 50*time.Millisecond, 10*time.Millisecond)
+}

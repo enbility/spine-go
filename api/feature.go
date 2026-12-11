@@ -45,9 +45,14 @@ type FeatureLocalInterface interface {
 	// Add a function type with allowed operations
 	AddFunctionType(function model.FunctionType, read, write bool)
 	// Add a callback function to be invoked when SPINE message comes in with a given msgCounterReference value
+	// from any remote device. Prefer AddRemoteResponseCallback, as msgCounters of different remote devices collide.
 	//
 	// Returns an error if there is already a callback for the msgCounter set
 	AddResponseCallback(msgCounterReference model.MsgCounterType, function func(msg ResponseMessage)) error
+	// Add a callback function to be invoked when SPINE message comes in from the remote device with a given msgCounterReference value
+	//
+	// Returns an error if there is already a callback for the msgCounter set
+	AddRemoteResponseCallback(remoteDevice DeviceRemoteInterface, msgCounterReference model.MsgCounterType, function func(msg ResponseMessage)) error
 	// Add a callback function to be invoked when a result message comes in for this feature
 	AddResultCallback(function func(msg ResponseMessage))
 

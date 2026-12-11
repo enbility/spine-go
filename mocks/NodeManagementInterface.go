@@ -91,6 +91,69 @@ func (_c *NodeManagementInterface_AddFunctionType_Call) RunAndReturn(run func(fu
 	return _c
 }
 
+// AddRemoteResponseCallback provides a mock function for the type NodeManagementInterface
+func (_mock *NodeManagementInterface) AddRemoteResponseCallback(remoteDevice api.DeviceRemoteInterface, msgCounterReference model.MsgCounterType, function func(msg api.ResponseMessage)) error {
+	ret := _mock.Called(remoteDevice, msgCounterReference, function)
+
+	if len(ret) == 0 {
+		panic("no return value specified for AddRemoteResponseCallback")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(api.DeviceRemoteInterface, model.MsgCounterType, func(msg api.ResponseMessage)) error); ok {
+		r0 = returnFunc(remoteDevice, msgCounterReference, function)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// NodeManagementInterface_AddRemoteResponseCallback_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AddRemoteResponseCallback'
+type NodeManagementInterface_AddRemoteResponseCallback_Call struct {
+	*mock.Call
+}
+
+// AddRemoteResponseCallback is a helper method to define mock.On call
+//   - remoteDevice api.DeviceRemoteInterface
+//   - msgCounterReference model.MsgCounterType
+//   - function func(msg api.ResponseMessage)
+func (_e *NodeManagementInterface_Expecter) AddRemoteResponseCallback(remoteDevice interface{}, msgCounterReference interface{}, function interface{}) *NodeManagementInterface_AddRemoteResponseCallback_Call {
+	return &NodeManagementInterface_AddRemoteResponseCallback_Call{Call: _e.mock.On("AddRemoteResponseCallback", remoteDevice, msgCounterReference, function)}
+}
+
+func (_c *NodeManagementInterface_AddRemoteResponseCallback_Call) Run(run func(remoteDevice api.DeviceRemoteInterface, msgCounterReference model.MsgCounterType, function func(msg api.ResponseMessage))) *NodeManagementInterface_AddRemoteResponseCallback_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 api.DeviceRemoteInterface
+		if args[0] != nil {
+			arg0 = args[0].(api.DeviceRemoteInterface)
+		}
+		var arg1 model.MsgCounterType
+		if args[1] != nil {
+			arg1 = args[1].(model.MsgCounterType)
+		}
+		var arg2 func(msg api.ResponseMessage)
+		if args[2] != nil {
+			arg2 = args[2].(func(msg api.ResponseMessage))
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *NodeManagementInterface_AddRemoteResponseCallback_Call) Return(err error) *NodeManagementInterface_AddRemoteResponseCallback_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *NodeManagementInterface_AddRemoteResponseCallback_Call) RunAndReturn(run func(remoteDevice api.DeviceRemoteInterface, msgCounterReference model.MsgCounterType, function func(msg api.ResponseMessage)) error) *NodeManagementInterface_AddRemoteResponseCallback_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // AddResponseCallback provides a mock function for the type NodeManagementInterface
 func (_mock *NodeManagementInterface) AddResponseCallback(msgCounterReference model.MsgCounterType, function func(msg api.ResponseMessage)) error {
 	ret := _mock.Called(msgCounterReference, function)

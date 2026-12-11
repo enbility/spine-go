@@ -217,6 +217,9 @@ func (r *DeviceLocal) RemoveRemoteDevice(ski string) {
 		for _, feature := range entity.Features() {
 			feature.CleanWriteApprovalCaches(ski)
 			feature.CleanRemoteDeviceCaches(remoteDeviceAddress)
+			if f, ok := feature.(interface{ cleanResponseCallbacks(string) }); ok {
+				f.cleanResponseCallbacks(ski)
+			}
 		}
 	}
 }
