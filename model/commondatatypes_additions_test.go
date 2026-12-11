@@ -394,6 +394,19 @@ func TestFeatureAddressTypeString(t *testing.T) {
 	}
 }
 
+func TestDurationTypeOutOfRange(t *testing.T) {
+	for _, s := range []string{"P300Y", "-P300Y", "PT2562048H", "P9999999999999999999Y", "P106752D"} {
+		_, err := util.Ptr(DurationType(s)).GetTimeDuration()
+		assert.Error(t, err, s)
+	}
+
+	for _, s := range []string{"P290Y", "-P290Y", "PT2562047H", "P106751D"} {
+		d, err := util.Ptr(DurationType(s)).GetTimeDuration()
+		assert.NoError(t, err, s)
+		assert.Equal(t, s[0] == '-', d < 0, s)
+	}
+}
+
 // TestDurationTypeIssue60 validates the fix for issue #60
 // Ensures complex durations are formatted with preserved structure instead of seconds-only
 func TestDurationTypeIssue60(t *testing.T) {
