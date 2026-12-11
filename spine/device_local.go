@@ -445,23 +445,17 @@ func (r *DeviceLocal) ProcessCmd(datagram model.DatagramType, remoteDevice api.D
 
 	err := localFeature.HandleMessage(message)
 	if err != nil {
-		// TODO: add error description in a useful format
-
-		// Don't send error responses for incoming resulterror messages
-		if message.CmdClassifier != model.CmdClassifierTypeResult {
+		switch message.CmdClassifier {
+		case model.CmdClassifierTypeRead, model.CmdClassifierTypeWrite, model.CmdClassifierTypeCall:
 			_ = remoteFeature.Device().Sender().ResultError(message.RequestHeader, localFeature.Address(), err)
-		}
+			return errors.New(err.String())
 
-		// if this is an error for a notify message, automatically trigger a read request for the same
-		if message.CmdClassifier == model.CmdClassifierTypeNotify {
-			// set the command function to empty
-
+		case model.CmdClassifierTypeNotify:
+			// if this is an error for a notify message, automatically trigger a read request for the same
 			if cmdData, err := message.Cmd.Data(); err == nil {
 				_, _ = localFeature.RequestRemoteData(*cmdData.Function, nil, nil, remoteFeature)
 			}
 		}
-
-		return errors.New(err.String())
 	}
 
 	ackRequest := message.RequestHeader.AckRequest
@@ -472,7 +466,12 @@ func (r *DeviceLocal) ProcessCmd(datagram model.DatagramType, remoteDevice api.D
 
 	if ackRequest != nil && *ackRequest && slices.Contains(ackClassifiers, message.CmdClassifier) {
 		// return success as defined in SPINE chapter 5.2.4
+		// the acknowledgement of a reply or notify only denotes the transmission success (SPINE 5.2.4)
 		_ = remoteFeature.Device().Sender().ResultSuccess(message.RequestHeader, localFeature.Address())
+	}
+
+	if err != nil {
+		return errors.New(err.String())
 	}
 
 	return nil
