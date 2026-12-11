@@ -547,3 +547,11 @@ func Test_fixupSliceFields(t *testing.T) {
 		})
 	}
 }
+
+func (s *DeviceRemoteSuite) Test_Usecases_WithoutNodeManagement() {
+	s.remoteDevice.RemoveEntityByAddress(DeviceInformationAddressEntity)
+
+	assert.NotPanics(s.T(), func() {
+		assert.Nil(s.T(), s.remoteDevice.UseCases())
+	})
+}

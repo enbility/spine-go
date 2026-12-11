@@ -2,6 +2,8 @@ package spine
 
 import (
 	"encoding/json"
+	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/enbility/spine-go/api"
@@ -308,4 +310,19 @@ func (s *NodeManagementSuite) TestDetailedDiscovery_RecvNotifyFromCertificationR
 		loadFileData(s.T(), "./testdata/nm_detaileddiscoverydata_recv_notify_cert_data005.json"))
 
 	assertNotifyAcknowledged(s.T(), s.writeHandler, msgCounter)
+}
+
+// a notify removing entity 0 must not remove the DeviceInformation entity with the primary NodeManagement
+func (s *NodeManagementSuite) TestDetailedDiscovery_RecvNotifyRemoveEntityZero() {
+	_, _ = s.remoteDevice.HandleSpineMesssage(loadFileData(s.T(), wallbox_detaileddiscoverydata_recv_reply_file_path))
+
+	msg := string(loadFileData(s.T(), wallbox_detaileddiscoverydata_recv_notify_remove_file_path))
+	msg = regexp.MustCompile(`"entity":\s*\[\s*1,\s*1\s*\]`).ReplaceAllString(msg, `"entity": [0]`)
+	msg = strings.Replace(msg, `"entityType": "EV"`, `"entityType": "DeviceInformation"`, 1)
+
+	msgCounter, _ := s.remoteDevice.HandleSpineMesssage([]byte(msg))
+	waitForAck(s.T(), msgCounter, s.writeHandler)
+
+	assert.NotNil(s.T(), s.remoteDevice.Entity(DeviceInformationAddressEntity))
+	assert.NotPanics(s.T(), func() { s.remoteDevice.UseCases() })
 }
