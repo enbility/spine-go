@@ -984,7 +984,6 @@ func deleteFilteredData[T any](remoteWrite bool, existingData []T, filterData *F
 			RemoveElementFromItem(&existingData[i], filterData.Elements)
 			result = append(result, existingData[i])
 		}
-		// selector only: remove the whole item
 	}
 
 	return result, success
