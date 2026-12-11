@@ -3,7 +3,7 @@ package spine
 import (
 	"encoding/json"
 
-	"github.com/enbility/spine-go/model"
+	"github.com/evcc-io/spine-go/model"
 )
 
 type Device struct {

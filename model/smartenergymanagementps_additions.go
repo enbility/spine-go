@@ -1,7 +1,7 @@
 package model
 
 import (
-	"github.com/enbility/spine-go/util"
+	"github.com/evcc-io/spine-go/util"
 )
 
 // SmartEnergyManagementPsDataType

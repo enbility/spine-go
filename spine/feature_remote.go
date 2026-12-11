@@ -4,10 +4,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/enbility/ship-go/logging"
-	"github.com/enbility/spine-go/api"
-	"github.com/enbility/spine-go/model"
-	"github.com/enbility/spine-go/util"
+	"github.com/evcc-io/ship-go/logging"
+	"github.com/evcc-io/spine-go/api"
+	"github.com/evcc-io/spine-go/model"
+	"github.com/evcc-io/spine-go/util"
 	"github.com/rickb777/period"
 )
 

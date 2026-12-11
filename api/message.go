@@ -1,6 +1,6 @@
 package api
 
-import "github.com/enbility/spine-go/model"
+import "github.com/evcc-io/spine-go/model"
 
 type Message struct {
 	RequestHeader *model.HeaderType

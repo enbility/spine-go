@@ -20,7 +20,7 @@ package model
 import (
 	"testing"
 
-	"github.com/enbility/spine-go/util"
+	"github.com/evcc-io/spine-go/util"
 	"github.com/stretchr/testify/assert"
 )
 

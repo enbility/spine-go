@@ -1,7 +1,7 @@
 github.com/davecgh/go-spew v1.1.1 h1:vj9j/u1bqnvCEfJOwUhtlOARqs3+rkHYY13jYWTU97c=
 github.com/davecgh/go-spew v1.1.1/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
-github.com/enbility/ship-go v0.7.0 h1:MbwNOgW1bWJH3y7ERQp1fRb2N60JL+HQxYEW5ltFLIE=
-github.com/enbility/ship-go v0.7.0/go.mod h1:XEgnaOvLk9eSzP5z36ib9OLzCyUE1HPW0UiAgQ1ssMQ=
+github.com/evcc-io/ship-go v0.6.1-0.20261211124400-465cecb4bca6 h1:+LBvpG1Wo5UXAglP3mBkcG0UrGzUdS/lR2dxMXcDnrs=
+github.com/evcc-io/ship-go v0.6.1-0.20261211124400-465cecb4bca6/go.mod h1:v3Sq5baNL27vUa70DuCksNBSPBHcX+d5+KAZ4KKwVn4=
 github.com/golanguzb70/lrucache v1.2.0 h1:VjpjmB4VTf9VXBtZTJGcgcN0CNFM5egDrrSjkGyQOlg=
 github.com/golanguzb70/lrucache v1.2.0/go.mod h1:zc2GD26KwGEDdTHsCCTcJorv/11HyKwQVS9gqg2bizc=
 github.com/google/go-cmp v0.7.0 h1:wk8382ETsv4JYUZwIsn6YpYiWiBsYLSJiTsyBybVuN8=

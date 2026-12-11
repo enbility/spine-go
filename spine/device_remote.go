@@ -8,10 +8,10 @@ import (
 	"strings"
 	"sync"
 
-	shipapi "github.com/enbility/ship-go/api"
-	"github.com/enbility/ship-go/logging"
-	"github.com/enbility/spine-go/api"
-	"github.com/enbility/spine-go/model"
+	shipapi "github.com/evcc-io/ship-go/api"
+	"github.com/evcc-io/ship-go/logging"
+	"github.com/evcc-io/spine-go/api"
+	"github.com/evcc-io/spine-go/model"
 )
 
 type DeviceRemote struct {

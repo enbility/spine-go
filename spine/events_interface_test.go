@@ -3,7 +3,7 @@ package spine
 import (
 	"testing"
 
-	"github.com/enbility/spine-go/api"
+	"github.com/evcc-io/spine-go/api"
 	"github.com/stretchr/testify/assert"
 )
 

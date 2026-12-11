@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/enbility/spine-go/model"
+	"github.com/evcc-io/spine-go/model"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/suite"
 )

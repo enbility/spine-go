@@ -43,8 +43,8 @@ import (
 	"slices"
 	"sort"
 
-	"github.com/enbility/ship-go/logging"
-	"github.com/enbility/spine-go/util"
+	"github.com/evcc-io/ship-go/logging"
+	"github.com/evcc-io/spine-go/util"
 )
 
 // Updater defines the interface for data structures that can perform SPINE protocol list updates.

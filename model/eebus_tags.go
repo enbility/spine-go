@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"strings"
 
-	"github.com/enbility/ship-go/logging"
+	"github.com/evcc-io/ship-go/logging"
 )
 
 type EEBusTag string

@@ -3,7 +3,7 @@ package api
 import (
 	"time"
 
-	"github.com/enbility/spine-go/model"
+	"github.com/evcc-io/spine-go/model"
 )
 
 /* Feature */

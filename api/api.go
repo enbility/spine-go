@@ -1,7 +1,7 @@
 package api
 
 import (
-	"github.com/enbility/spine-go/model"
+	"github.com/evcc-io/spine-go/model"
 )
 
 //go:generate mockery

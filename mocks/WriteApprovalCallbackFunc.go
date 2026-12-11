@@ -3,7 +3,7 @@
 package mocks
 
 import (
-	api "github.com/enbility/spine-go/api"
+	api "github.com/evcc-io/spine-go/api"
 	mock "github.com/stretchr/testify/mock"
 )
 

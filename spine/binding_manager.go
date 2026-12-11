@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"reflect"
 
-	"github.com/enbility/ship-go/logging"
-	"github.com/enbility/spine-go/api"
-	"github.com/enbility/spine-go/model"
+	"github.com/evcc-io/ship-go/logging"
+	"github.com/evcc-io/spine-go/api"
+	"github.com/evcc-io/spine-go/model"
 )
 
 type BindingManager struct {
@@ -56,7 +56,7 @@ func (c *BindingManager) AddBinding(remoteDevice api.DeviceRemoteInterface, data
 	}
 
 	// a local feature can only have one remote binding for now
-	// see also https://github.com/enbility/spine-go/issues/25
+	// see also https://github.com/evcc-io/spine-go/issues/25
 	if localRole == model.RoleTypeServer {
 		bindings := c.BindingsForFeatureAddress(*localFeature.Address())
 		if len(bindings) > 0 {

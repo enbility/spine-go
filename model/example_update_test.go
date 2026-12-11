@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/enbility/spine-go/model"
-	"github.com/enbility/spine-go/util"
+	"github.com/evcc-io/spine-go/model"
+	"github.com/evcc-io/spine-go/util"
 )
 
 // Example_updateList_measurementDataDuplicatePrevention demonstrates the core problem

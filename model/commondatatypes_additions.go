@@ -202,7 +202,7 @@ func (d *DateTimeType) GetTime() (time.Time, error) {
 // For SPINE use cases (typically seconds to hours), this is not a concern.
 // However, for monthly/yearly scheduling, use calendar-based calculations instead.
 //
-// See: https://github.com/enbility/spine-go/issues/60
+// See: https://github.com/evcc-io/spine-go/issues/60
 
 func NewDurationType(duration time.Duration) *DurationType {
 	// Handle negative durations

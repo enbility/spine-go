@@ -1,9 +1,9 @@
-module github.com/enbility/spine-go
+module github.com/evcc-io/spine-go
 
 go 1.25.0
 
 require (
-	github.com/enbility/ship-go v0.7.0
+	github.com/evcc-io/ship-go v0.6.1-0.20261211124400-465cecb4bca6
 	github.com/golanguzb70/lrucache v1.2.0
 	github.com/google/go-cmp v0.7.0
 	github.com/rickb777/period v1.0.22

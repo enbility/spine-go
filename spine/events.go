@@ -3,7 +3,7 @@ package spine
 import (
 	"sync"
 
-	"github.com/enbility/spine-go/api"
+	"github.com/evcc-io/spine-go/api"
 )
 
 // newEvents creates a new events manager instance.
