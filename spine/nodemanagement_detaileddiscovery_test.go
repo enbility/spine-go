@@ -6,6 +6,7 @@ import (
 
 	"github.com/enbility/spine-go/api"
 	"github.com/enbility/spine-go/model"
+	"github.com/enbility/spine-go/util"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/suite"
 )
@@ -308,4 +309,111 @@ func (s *NodeManagementSuite) TestDetailedDiscovery_RecvNotifyFromCertificationR
 		loadFileData(s.T(), "./testdata/nm_detaileddiscoverydata_recv_notify_cert_data005.json"))
 
 	assertNotifyAcknowledged(s.T(), s.writeHandler, msgCounter)
+}
+
+func detailedDiscoveryNotify(t *testing.T, partial bool, entities []model.NodeManagementDetailedDiscoveryEntityInformationType, features []model.NodeManagementDetailedDiscoveryFeatureInformationType) []byte {
+	cmd := model.CmdType{
+		Function: util.Ptr(model.FunctionTypeNodeManagementDetailedDiscoveryData),
+		NodeManagementDetailedDiscoveryData: &model.NodeManagementDetailedDiscoveryDataType{
+			EntityInformation:  entities,
+			FeatureInformation: features,
+		},
+	}
+	if partial {
+		cmd.Filter = []model.FilterType{{CmdControl: &model.CmdControlType{Partial: &model.ElementTagType{}}}}
+	}
+
+	msg, err := json.Marshal(model.Datagram{Datagram: model.DatagramType{
+		Header: model.HeaderType{
+			SpecificationVersion: util.Ptr(model.SpecificationVersionType("1.3.0")),
+			AddressSource:        &model.FeatureAddressType{Device: util.Ptr(model.AddressDeviceType("Wallbox")), Entity: []model.AddressEntityType{0}, Feature: util.Ptr(model.AddressFeatureType(0))},
+			AddressDestination:   &model.FeatureAddressType{Device: util.Ptr(model.AddressDeviceType("HEMS")), Entity: []model.AddressEntityType{0}, Feature: util.Ptr(model.AddressFeatureType(0))},
+			MsgCounter:           util.Ptr(model.MsgCounterType(10)),
+			CmdClassifier:        util.Ptr(model.CmdClassifierTypeNotify),
+			AckRequest:           util.Ptr(true),
+		},
+		Payload: model.PayloadType{Cmd: []model.CmdType{cmd}},
+	}})
+	assert.NoError(t, err)
+
+	return msg
+}
+
+func discoveryEntity(entity []model.AddressEntityType, eType model.EntityTypeType, change *model.NetworkManagementStateChangeType) model.NodeManagementDetailedDiscoveryEntityInformationType {
+	return model.NodeManagementDetailedDiscoveryEntityInformationType{
+		Description: &model.NetworkManagementEntityDescriptionDataType{
+			EntityAddress:   &model.EntityAddressType{Device: util.Ptr(model.AddressDeviceType("Wallbox")), Entity: entity},
+			EntityType:      util.Ptr(eType),
+			LastStateChange: change,
+		},
+	}
+}
+
+func discoveryFeature(entity []model.AddressEntityType, id uint, fType model.FeatureTypeType, role model.RoleType, change *model.NetworkManagementStateChangeType) model.NodeManagementDetailedDiscoveryFeatureInformationType {
+	return model.NodeManagementDetailedDiscoveryFeatureInformationType{
+		Description: &model.NetworkManagementFeatureDescriptionDataType{
+			FeatureAddress:  &model.FeatureAddressType{Device: util.Ptr(model.AddressDeviceType("Wallbox")), Entity: entity, Feature: util.Ptr(model.AddressFeatureType(id))},
+			FeatureType:     util.Ptr(fType),
+			Role:            util.Ptr(role),
+			LastStateChange: change,
+		},
+	}
+}
+
+// a notify with an entity marked modified adds and removes the listed features,
+// and keeps unchanged features with their data (Protocol Spec 7.1.5 rule 6)
+func (s *NodeManagementSuite) TestDetailedDiscovery_RecvNotifyModified() {
+	evse := []model.AddressEntityType{1}
+	added := util.Ptr(model.NetworkManagementStateChangeTypeAdded)
+	removed := util.Ptr(model.NetworkManagementStateChangeTypeRemoved)
+	modified := util.Ptr(model.NetworkManagementStateChangeTypeModified)
+
+	for name, msg := range map[string][]byte{
+		"partial": detailedDiscoveryNotify(s.T(), true,
+			[]model.NodeManagementDetailedDiscoveryEntityInformationType{discoveryEntity(evse, model.EntityTypeTypeEVSE, modified)},
+			[]model.NodeManagementDetailedDiscoveryFeatureInformationType{
+				discoveryFeature(evse, 2, model.FeatureTypeTypeDeviceDiagnosis, model.RoleTypeClient, removed),
+				discoveryFeature(evse, 4, model.FeatureTypeTypeMeasurement, model.RoleTypeServer, added),
+			}),
+		"full": detailedDiscoveryNotify(s.T(), false,
+			[]model.NodeManagementDetailedDiscoveryEntityInformationType{
+				discoveryEntity([]model.AddressEntityType{0}, model.EntityTypeTypeDeviceInformation, nil),
+				discoveryEntity(evse, model.EntityTypeTypeEVSE, nil),
+			},
+			[]model.NodeManagementDetailedDiscoveryFeatureInformationType{
+				discoveryFeature([]model.AddressEntityType{0}, 0, model.FeatureTypeTypeNodeManagement, model.RoleTypeSpecial, nil),
+				discoveryFeature([]model.AddressEntityType{0}, 1, model.FeatureTypeTypeDeviceClassification, model.RoleTypeServer, nil),
+				discoveryFeature(evse, 1, model.FeatureTypeTypeDeviceClassification, model.RoleTypeClient, nil),
+				discoveryFeature(evse, 3, model.FeatureTypeTypeElectricalConnection, model.RoleTypeServer, nil),
+				discoveryFeature(evse, 4, model.FeatureTypeTypeMeasurement, model.RoleTypeServer, nil),
+			}),
+	} {
+		s.Run(name, func() {
+			s.BeforeTest("", "")
+			_, _ = s.remoteDevice.HandleSpineMesssage(loadFileData(s.T(), wallbox_detaileddiscoverydata_recv_reply_file_path))
+
+			entity := s.remoteDevice.Entity(evse)
+			ec := entity.FeatureOfAddress(util.Ptr(model.AddressFeatureType(3)))
+			data := &model.ElectricalConnectionDescriptionListDataType{
+				ElectricalConnectionDescriptionData: []model.ElectricalConnectionDescriptionDataType{{
+					ElectricalConnectionId: util.Ptr(model.ElectricalConnectionIdType(1)),
+				}},
+			}
+			_, errT := ec.UpdateData(true, model.FunctionTypeElectricalConnectionDescriptionListData, data, nil, nil)
+			assert.Nil(s.T(), errT)
+
+			msgCounter, _ := s.remoteDevice.HandleSpineMesssage(msg)
+			waitForAck(s.T(), msgCounter, s.writeHandler)
+
+			assert.Len(s.T(), entity.Features(), 3)
+			assert.Nil(s.T(), entity.FeatureOfAddress(util.Ptr(model.AddressFeatureType(2))))
+			if f := entity.FeatureOfAddress(util.Ptr(model.AddressFeatureType(4))); assert.NotNil(s.T(), f) {
+				assert.Equal(s.T(), model.FeatureTypeTypeMeasurement, f.Type())
+			}
+
+			kept := entity.FeatureOfAddress(util.Ptr(model.AddressFeatureType(3)))
+			assert.Same(s.T(), ec, kept)
+			assert.Equal(s.T(), data, kept.DataCopy(model.FunctionTypeElectricalConnectionDescriptionListData))
+		})
+	}
 }

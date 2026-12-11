@@ -7,6 +7,7 @@ import (
 
 	"github.com/enbility/spine-go/api"
 	"github.com/enbility/spine-go/model"
+	"github.com/enbility/spine-go/util"
 )
 
 // request detailed discovery data from a remote device
@@ -113,6 +114,7 @@ func (r *NodeManagement) provideDetailedDiscoveryDiffForFullNotify(message *api.
 	var existingEntities, addedEntities [][]model.AddressEntityType
 
 	var updatedEntityInformation []model.NodeManagementDetailedDiscoveryEntityInformationType
+	var modifiedFeatureInformation []model.NodeManagementDetailedDiscoveryFeatureInformationType
 
 	// search for new entities
 	for _, entity := range data.EntityInformation {
@@ -131,6 +133,13 @@ func (r *NodeManagement) provideDetailedDiscoveryDiffForFullNotify(message *api.
 		} else {
 			// exists
 			existingEntities = append(existingEntities, address.Entity)
+
+			// report changed features as modification of the entity
+			if changes := featureChanges(remoteDevice.Entity(address.Entity), data.FeatureInformation); len(changes) > 0 {
+				entity.Description.LastStateChange = util.Ptr(model.NetworkManagementStateChangeTypeModified)
+				updatedEntityInformation = append(updatedEntityInformation, entity)
+				modifiedFeatureInformation = append(modifiedFeatureInformation, changes...)
+			}
 		}
 	}
 
@@ -171,9 +180,78 @@ func (r *NodeManagement) provideDetailedDiscoveryDiffForFullNotify(message *api.
 		}
 	}
 
-	data.FeatureInformation = updatedFeatureInformation
+	data.FeatureInformation = append(updatedFeatureInformation, modifiedFeatureInformation...)
 
 	return data
+}
+
+// compare the full feature list of a known entity with its features and return
+// the features that were added (new address, type or role) or removed
+func featureChanges(entity api.EntityRemoteInterface, featureInformation []model.NodeManagementDetailedDiscoveryFeatureInformationType) []model.NodeManagementDetailedDiscoveryFeatureInformationType {
+	var changes []model.NodeManagementDetailedDiscoveryFeatureInformationType
+
+	listed := make(map[model.AddressFeatureType]bool)
+	for _, fi := range featureInformation {
+		fid := fi.Description
+		if fid == nil || fid.FeatureAddress == nil || fid.FeatureAddress.Feature == nil ||
+			!slices.Equal(fid.FeatureAddress.Entity, entity.Address().Entity) {
+			continue
+		}
+
+		listed[*fid.FeatureAddress.Feature] = true
+
+		if fid.FeatureType == nil || fid.Role == nil {
+			continue
+		}
+
+		if f := entity.FeatureOfAddress(fid.FeatureAddress.Feature); f == nil || f.Type() != *fid.FeatureType || f.Role() != *fid.Role {
+			fid.LastStateChange = util.Ptr(model.NetworkManagementStateChangeTypeAdded)
+			changes = append(changes, fi)
+		}
+	}
+
+	for _, f := range entity.Features() {
+		if !listed[*f.Address().Feature] {
+			changes = append(changes, model.NodeManagementDetailedDiscoveryFeatureInformationType{
+				Description: &model.NetworkManagementFeatureDescriptionDataType{
+					FeatureAddress:  f.Address(),
+					LastStateChange: util.Ptr(model.NetworkManagementStateChangeTypeRemoved),
+				},
+			})
+		}
+	}
+
+	return changes
+}
+
+// apply the added, modified and removed features of a modified entity and keep all others
+func updateEntityFeatures(entity api.EntityRemoteInterface, featureInformation []model.NodeManagementDetailedDiscoveryFeatureInformationType) {
+	features := slices.Clone(entity.Features())
+
+	for _, fi := range featureInformation {
+		fid := fi.Description
+		if fid == nil || fid.FeatureAddress == nil || fid.FeatureAddress.Feature == nil ||
+			!slices.Equal(fid.FeatureAddress.Entity, entity.Address().Entity) {
+			continue
+		}
+
+		features = slices.DeleteFunc(features, func(f api.FeatureRemoteInterface) bool {
+			return *f.Address().Feature == *fid.FeatureAddress.Feature
+		})
+
+		if fid.LastStateChange != nil && *fid.LastStateChange == model.NetworkManagementStateChangeTypeRemoved {
+			continue
+		}
+
+		if f, ok := unmarshalFeature(entity, fi); ok {
+			features = append(features, f)
+		}
+	}
+
+	entity.RemoveAllFeatures()
+	for _, f := range features {
+		entity.AddFeature(f)
+	}
 }
 
 // handle incoming detailed discovery notify data
@@ -312,6 +390,30 @@ func (r *NodeManagement) processNotifyDetailedDiscoveryData(message *api.Message
 				// remove all feature caches for this entity
 				r.Device().CleanRemoteEntityCaches(removedEntity.Address())
 			}
+		}
+
+		// is this modification? (Protocol Spec 7.1.5 rule 6)
+		if lastStateChange == model.NetworkManagementStateChangeTypeModified {
+			if err := remoteDevice.CheckEntityInformation(false, entity); err != nil {
+				return err
+			}
+
+			remoteEntity := remoteDevice.Entity(entity.Description.EntityAddress.Entity)
+			if remoteEntity == nil {
+				continue
+			}
+
+			updateEntityFeatures(remoteEntity, data.FeatureInformation)
+
+			payload := api.EventPayload{
+				Ski:        remoteDevice.Ski(),
+				EventType:  api.EventTypeEntityChange,
+				ChangeType: api.ElementChangeUpdate,
+				Device:     remoteDevice,
+				Entity:     remoteEntity,
+				Data:       data,
+			}
+			r.Device().Events().Publish(payload)
 		}
 	}
 
