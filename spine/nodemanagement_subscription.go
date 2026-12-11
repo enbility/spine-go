@@ -1,7 +1,9 @@
 package spine
 
 import (
+	"errors"
 	"fmt"
+	"reflect"
 
 	"github.com/enbility/spine-go/api"
 	"github.com/enbility/spine-go/model"
@@ -69,6 +71,12 @@ func (r *NodeManagement) handleMsgSubscriptionDeleteCall(message *api.Message, d
 		subscriptionMgr := r.Device().SubscriptionManager()
 
 		deleteData := r.deleteSubscriptionAddMissingDeviceAddresses(message, data.SubscriptionDelete)
+
+		// the sender must be one of the two parties, see SPINE protocol spec 7.4.4
+		sender := message.DeviceRemote.Address()
+		if !reflect.DeepEqual(deleteData.ClientAddress.Device, sender) && !reflect.DeepEqual(deleteData.ServerAddress.Device, sender) {
+			return errors.New("nodemanagement.handleSubscriptionDeleteCall: sender is neither client nor server of the subscription")
+		}
 
 		return subscriptionMgr.RemoveSubscription(message.FeatureRemote.Device(), *deleteData)
 
