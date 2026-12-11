@@ -195,6 +195,9 @@ func UpdateList[T any](remoteWrite bool, existingData []T, newData []T, filterPa
 			// Only use selector-based copying if there are actual selectors
 			// If there are no selectors, fall through to normal identifier-based merge
 			if filterData.Selector != nil {
+				if len(newData) == 0 {
+					return existingData, success
+				}
 				newData, noErrors := copyToSelectedData(remoteWrite, existingData, filterData, &newData[0])
 				if !noErrors {
 					success = false
