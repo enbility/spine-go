@@ -1,6 +1,7 @@
 package spine
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/enbility/spine-go/api"
@@ -52,6 +53,10 @@ func (r *NodeManagement) handleMsgSubscriptionData(message *api.Message) error {
 func (r *NodeManagement) handleMsgSubscriptionRequestCall(message *api.Message, data *model.NodeManagementSubscriptionRequestCallType) error {
 	switch message.CmdClassifier {
 	case model.CmdClassifierTypeCall:
+		if req := data.SubscriptionRequest; req == nil || req.ClientAddress == nil || req.ServerAddress == nil {
+			return errors.New("nodemanagement.handleSubscriptionRequestCall: subscriptionRequest, clientAddress and serverAddress are required")
+		}
+
 		subscriptionMgr := r.Device().SubscriptionManager()
 
 		readData := r.createSubscriptionAddMissingDeviceAddresses(message, data.SubscriptionRequest)
@@ -66,6 +71,10 @@ func (r *NodeManagement) handleMsgSubscriptionRequestCall(message *api.Message, 
 func (r *NodeManagement) handleMsgSubscriptionDeleteCall(message *api.Message, data *model.NodeManagementSubscriptionDeleteCallType) error {
 	switch message.CmdClassifier {
 	case model.CmdClassifierTypeCall:
+		if req := data.SubscriptionDelete; req == nil || req.ClientAddress == nil || req.ServerAddress == nil {
+			return errors.New("nodemanagement.handleSubscriptionDeleteCall: subscriptionDelete, clientAddress and serverAddress are required")
+		}
+
 		subscriptionMgr := r.Device().SubscriptionManager()
 
 		deleteData := r.deleteSubscriptionAddMissingDeviceAddresses(message, data.SubscriptionDelete)
