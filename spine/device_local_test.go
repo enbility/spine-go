@@ -1,6 +1,7 @@
 package spine
 
 import (
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -276,6 +277,36 @@ func (d *DeviceLocalTestSuite) Test_ProcessCmd_NotifyError() {
 
 	err := sut.ProcessCmd(datagram, remote)
 	assert.NotNil(d.T(), err)
+}
+
+// a request from a remote feature missing in the remote device model is answered with an error result
+func (d *DeviceLocalTestSuite) Test_ProcessCmd_UnknownRemoteFeature() {
+	sut := NewDeviceLocal("brand", "model", "serial", "code", "address", model.DeviceTypeTypeEnergyManagementSystem, model.NetworkManagementFeatureSetTypeSmart)
+
+	ski := "test"
+	writeHandler := &WriteMessageHandler{}
+	_ = sut.SetupRemoteDevice(ski, writeHandler)
+	remote := sut.RemoteDeviceForSki(ski)
+
+	datagram := model.DatagramType{
+		Header: model.HeaderType{
+			AddressSource: &model.FeatureAddressType{
+				Entity:  []model.AddressEntityType{1},
+				Feature: util.Ptr(model.AddressFeatureType(2)),
+			},
+			AddressDestination: sut.NodeManagement().Address(),
+			MsgCounter:         util.Ptr(model.MsgCounterType(1)),
+			CmdClassifier:      util.Ptr(model.CmdClassifierTypeRead),
+		},
+		Payload: model.PayloadType{
+			Cmd: []model.CmdType{{NodeManagementDetailedDiscoveryData: &model.NodeManagementDetailedDiscoveryDataType{}}},
+		},
+	}
+
+	assert.Error(d.T(), sut.ProcessCmd(datagram, remote))
+	var result model.Datagram
+	assert.Nil(d.T(), json.Unmarshal(writeHandler.ResultWithReference(datagram.Header.MsgCounter), &result))
+	assert.Equal(d.T(), model.ErrorNumberTypeDestinationUnknown, *result.Datagram.Payload.Cmd[0].ResultData.ErrorNumber)
 }
 
 func (d *DeviceLocalTestSuite) Test_ProcessCmd_Errors() {
