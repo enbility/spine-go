@@ -2,11 +2,15 @@ package spine
 
 import (
 	"encoding/json"
+	"sync"
 
 	"github.com/enbility/spine-go/model"
 )
 
 type Device struct {
+	// guards the fields below: discovery updates a remote device while others read it
+	mux sync.RWMutex
+
 	address    *model.AddressDeviceType
 	dType      *model.DeviceTypeType
 	featureSet *model.NetworkManagementFeatureSetType
@@ -34,6 +38,9 @@ func NewDevice(address *model.AddressDeviceType, dType *model.DeviceTypeType, fe
 }
 
 func (r *Device) Address() *model.AddressDeviceType {
+	r.mux.RLock()
+	defer r.mux.RUnlock()
+
 	return r.address
 }
 
@@ -45,8 +52,8 @@ func (r *Device) Address() *model.AddressDeviceType {
 func (r *Device) MarshalJSON() ([]byte, error) {
 	var tempAddress string
 
-	if r.address != nil {
-		tempAddress = string(*r.address)
+	if address := r.Address(); address != nil {
+		tempAddress = string(*address)
 	}
 
 	bytes, err := json.Marshal(tempAddress)
@@ -58,10 +65,16 @@ func (r *Device) MarshalJSON() ([]byte, error) {
 }
 
 func (r *Device) DeviceType() *model.DeviceTypeType {
+	r.mux.RLock()
+	defer r.mux.RUnlock()
+
 	return r.dType
 }
 
 func (r *Device) FeatureSet() *model.NetworkManagementFeatureSetType {
+	r.mux.RLock()
+	defer r.mux.RUnlock()
+
 	return r.featureSet
 }
 

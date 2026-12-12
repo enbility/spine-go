@@ -190,6 +190,9 @@ func (d *DeviceRemote) UseCases() []model.UseCaseInformationDataType {
 }
 
 func (d *DeviceRemote) UpdateDevice(description *model.NetworkManagementDeviceDescriptionDataType) {
+	d.mux.Lock()
+	defer d.mux.Unlock()
+
 	if description != nil {
 		if description.DeviceAddress != nil && description.DeviceAddress.Device != nil {
 			d.address = description.DeviceAddress.Device

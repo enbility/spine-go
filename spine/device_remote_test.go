@@ -547,3 +547,29 @@ func Test_fixupSliceFields(t *testing.T) {
 		})
 	}
 }
+
+func (s *DeviceRemoteSuite) Test_UpdateDevice_ConcurrentRead() {
+	desc := &model.NetworkManagementDeviceDescriptionDataType{
+		DeviceAddress:     &model.DeviceAddressType{Device: util.Ptr(model.AddressDeviceType("other"))},
+		DeviceType:        util.Ptr(model.DeviceTypeTypeChargingStation),
+		NetworkFeatureSet: util.Ptr(model.NetworkManagementFeatureSetTypeSmart),
+	}
+
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for range 200 {
+			_ = s.remoteDevice.Address()
+			_ = s.remoteDevice.DeviceType()
+			_ = s.remoteDevice.FeatureSet()
+			_, _ = json.Marshal(s.remoteDevice)
+		}
+	}()
+
+	for range 200 {
+		s.remoteDevice.UpdateDevice(desc)
+	}
+	<-done
+
+	assert.Equal(s.T(), model.AddressDeviceType("other"), *s.remoteDevice.Address())
+}
