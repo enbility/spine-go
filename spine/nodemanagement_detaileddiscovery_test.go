@@ -63,7 +63,6 @@ func (s *NodeManagementSuite) TestDetailedDiscovery_SendReply() {
 	checkSentData(s.T(), sendBytes, nm_detaileddiscoverydata_send_reply_file_prefix)
 }
 
-// TC_SPINE_ENTITY_001: dynamically discover remote server entities/features from a detailed-discovery reply regardless of their addresses.
 func (s *NodeManagementSuite) TestDetailedDiscovery_RecvReply() {
 	// Act
 	_, _ = s.remoteDevice.HandleSpineMesssage(loadFileData(s.T(), wallbox_detaileddiscoverydata_recv_reply_file_path))
