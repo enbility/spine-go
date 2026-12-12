@@ -477,7 +477,8 @@ func (d *DeviceLocalTestSuite) Test_ProcessCmd() {
 	err = sut.ProcessCmd(datagram, remote)
 	assert.NotNil(d.T(), err)
 
+	// TC_SPINE_BIND_002: even with write enabled on the function, a write is rejected while no binding exists (errorNumber 9, BindingIsNecessary).
 	f3.AddFunctionType(model.FunctionTypeElectricalConnectionParameterDescriptionListData, true, true)
 	err = sut.ProcessCmd(datagram, remote)
-	assert.NotNil(d.T(), err)
+	assert.ErrorContains(d.T(), err, "missing binding")
 }
