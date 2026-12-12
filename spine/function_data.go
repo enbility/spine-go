@@ -57,9 +57,13 @@ func (r *FunctionData[T]) UpdateData(remoteWrite, persist bool, newData *T, filt
 	defer r.mux.Unlock()
 
 	if filterPartial == nil && filterDelete == nil && persist {
-		// just set the data
-		r.data = newData
-		return r.data, nil
+		// store a copy: newData is also published in an event that handlers read concurrently
+		r.data = nil
+		if newData != nil {
+			data := *newData
+			r.data = &data
+		}
+		return newData, nil
 	}
 
 	if !r.SupportsPartialWrite() {

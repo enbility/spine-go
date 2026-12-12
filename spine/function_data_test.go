@@ -40,6 +40,23 @@ func TestFunctionData_UpdateData(t *testing.T) {
 	assert.Equal(t, functionType, sut.FunctionType())
 }
 
+// the cache must not share a full update with the caller, who publishes it in an event
+func TestFunctionData_UpdateDataKeepsOwnCopy(t *testing.T) {
+	sut := NewFunctionData[model.MeasurementListDataType](model.FunctionTypeMeasurementListData)
+
+	full := &model.MeasurementListDataType{
+		MeasurementData: []model.MeasurementDataType{
+			{MeasurementId: util.Ptr(model.MeasurementIdType(1)), Value: model.NewScaledNumberType(1)},
+		},
+	}
+	_, err := sut.UpdateData(false, true, full, nil, nil, nil)
+	assert.Nil(t, err)
+
+	full.MeasurementData = nil
+
+	assert.Len(t, sut.DataCopy().MeasurementData, 1)
+}
+
 func TestFunctionData_UpdateDataPartial(t *testing.T) {
 	newData := &model.ElectricalConnectionPermittedValueSetListDataType{
 		ElectricalConnectionPermittedValueSetData: []model.ElectricalConnectionPermittedValueSetDataType{
