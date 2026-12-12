@@ -354,6 +354,13 @@ func (n *NumberType) UnmarshalJSON(data []byte) error {
 		return nil
 	}
 
+	// an int64 needs |exponent| <= len(s)+19, a larger one only costs big.Rat time on remote input
+	if i := strings.IndexAny(s, "eE"); i >= 0 {
+		if exp, err := strconv.Atoi(s[i+1:]); err != nil || exp > len(s)+19 || -exp > len(s)+19 {
+			return fmt.Errorf("json: cannot unmarshal %s into Go value of type model.NumberType", s)
+		}
+	}
+
 	// big.Rat parses the decimal exponent notation exactly, unlike float64
 	value, ok := new(big.Rat).SetString(s)
 	if !ok || !value.IsInt() || !value.Num().IsInt64() {

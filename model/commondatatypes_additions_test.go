@@ -295,6 +295,7 @@ func TestScaledNumberTypeUnmarshal(t *testing.T) {
 		{`{"number":1E3}`, 1000, 0},
 		{`{"number":1.5e1}`, 15, 0},
 		{`{"number":42.0}`, 42, 0},
+		{`{"number":1500e-2}`, 15, 0},
 	}
 
 	for _, tc := range tc {
@@ -324,6 +325,8 @@ func TestScaledNumberTypeUnmarshalInvalid(t *testing.T) {
 		`{"number":1.55e1}`,
 		`{"number":9223372036854775808}`,
 		`{"number":1e19}`,
+		`{"number":1e999999}`,
+		`{"number":1e-999999}`,
 		`{"number":"42"}`,
 		`{"number":true}`,
 	}
